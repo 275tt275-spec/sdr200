@@ -23,6 +23,7 @@
 #include "xil_exception.h"
 #include "xil_cache.h"
 #include "xil_mmu.h"
+#include "xintc.h"
 
 #include "audio.h"
 #include "fpga.h"
@@ -42,6 +43,8 @@
 #define DELAY_4_MSECOND		4UL
 
 extern void _boot();  // или адрес main Core 1
+// Используем системный контроллер прерываний FreeRTOS!
+extern XScuGic xInterruptController;
 
 /* The Tx and Rx tasks as described at the top of this file. */
 static void prvMainTask( void *pvParameters );
@@ -50,9 +53,8 @@ static void prvMainTask( void *pvParameters );
 /* The queue used by the Tx and Rx tasks, as described at the top of this
 file. */
 static TaskHandle_t xMainTask;
+XIntc AxiIntcInstance;
 
-XScuGic IntcInstance;
-static int SetupIntrSystem(XScuGic *IntcInstancePtr);
 void SendToCore1(uint32_t type, uint32_t len, void* value);
 void RcvFromCore1Tick(void);
 static void main_parse_cmd(uint32_t type, uint32_t len, const uint8_t* value);
@@ -79,7 +81,6 @@ int main( void )
 
 
 #endif
- 	SetupIntrSystem(&IntcInstance);
 
 	eeprom_init();
 	fpga_init();
@@ -108,9 +109,40 @@ int main( void )
 	for( ;; );
 }
 
+static int  startAxiIntc(void)
+{
+	// Инициализируем AXI_INTC_0 один раз для всех устройств в PL
+	int Status = XIntc_Initialize(&AxiIntcInstance, XPAR_INTC_0_DEVICE_ID);
+	if (Status != XST_SUCCESS) {
+		return Status;
+	}
+
+	Status = XIntc_Start(&AxiIntcInstance, XIN_REAL_MODE);
+	if (Status != XST_SUCCESS) {
+		return Status;
+	}
+
+	// Подключаем выход AXI_INTC_0 к GIC процессора Zynq (IRQ_F2P[0] = 61)
+	// Тип триггера 0x1 (Active High) или 0x3 (Rising Edge) в зависимости от настроек AXI_INTC в Vivado
+	XScuGic_SetPriorityTriggerType(&xInterruptController, XPS_FPGA0_INT_ID, 0xA0, 0x1);
+
+	Status = XScuGic_Connect(&xInterruptController, XPS_FPGA0_INT_ID,
+				 (Xil_ExceptionHandler)XIntc_InterruptHandler,
+				 (void *)&AxiIntcInstance);
+	if (Status != XST_SUCCESS) {
+		return XST_FAILURE;
+	}
+
+	XScuGic_Enable(&xInterruptController, XPS_FPGA0_INT_ID);
+
+	return XST_SUCCESS;
+}
+
 /*-----------------------------------------------------------*/
 static void prvMainTask( void *pvParameters )
 {
+	startAxiIntc();
+
 	eeprom_read_const();
 	eeprom_read_vars();
 
@@ -132,42 +164,6 @@ static void prvMainTask( void *pvParameters )
 		RcvFromCore1Tick();
 		taskYIELD();
 	}
-}
-
-static int SetupIntrSystem(XScuGic *IntcInstancePtr)
-{
-	int Status;
-
-	XScuGic_Config *IntcConfig; /* Instance of the interrupt controller */
-	Xil_ExceptionInit();
-
-	/*
-	 * Initialize the interrupt controller driver so that it is ready to
-	 * use.
-	 */
-	IntcConfig = XScuGic_LookupConfig(INTC_DEVICE_ID);
-	if (NULL == IntcConfig) {
-		return XST_FAILURE;
-	}
-
-	Status = XScuGic_CfgInitialize(IntcInstancePtr, IntcConfig,
-				       IntcConfig->CpuBaseAddress);
-	if (Status != XST_SUCCESS) {
-		return XST_FAILURE;
-	}
-
-	/*
-	 * Connect the interrupt controller interrupt handler to the hardware
-	 * interrupt handling logic in the processor.
-	 */
-	Xil_ExceptionRegisterHandler(XIL_EXCEPTION_ID_INT,
-				     (Xil_ExceptionHandler)XScuGic_InterruptHandler,
-				     IntcInstancePtr);
-	/*
-	 * Enable interrupts in the Processor.
-	 */
-	Xil_ExceptionEnable();
-	return XST_SUCCESS;
 }
 
 void SendToCore1Uint32(uint32_t type, uint32_t value)
@@ -198,7 +194,7 @@ void SendToCore1(uint32_t type, uint32_t len, void* value)
     dmb();                  // Data Memory Barrier
 
     Xil_DCacheFlushRange((INTPTR)&pBuffer->wr_cnt, len + 3 * sizeof(uint32_t));
-    XScuGic_SoftwareIntr(&IntcInstance, SGI_TO_CORE1, TARGET_CORE1);
+    XScuGic_SoftwareIntr(&xInterruptController, SGI_TO_CORE1, TARGET_CORE1);
 #endif
 }
 

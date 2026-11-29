@@ -32,7 +32,8 @@
 #define UART_PACKET_SIZE		256
 #define EXT_AMP_FREQ_STEP		500000
 
-extern XScuGic IntcInstance;
+// »спользуем системный контроллер прерываний FreeRTOS!
+extern XScuGic xInterruptController;
 static SemaphoreHandle_t xUartSem = NULL;
 static XUartPs UartPs;
 static void UartHandler(void *CallBackRef, u32 Event, unsigned int EventData);
@@ -69,7 +70,7 @@ void extAmpInit(void)
 	}
 
 	XUartPs_SetHandler(&UartPs, (XUartPs_Handler)UartHandler, &UartPs);
-	Status = XScuGic_Connect(&IntcInstance, UART_INT_IRQ_ID,
+	Status = XScuGic_Connect(&xInterruptController, UART_INT_IRQ_ID,
 				 (Xil_ExceptionHandler) XUartPs_InterruptHandler,
 				 (void *) &UartPs);
 	if (Status != XST_SUCCESS) {
@@ -77,7 +78,7 @@ void extAmpInit(void)
 	}
 
 	/* Enable the interrupt for the device */
-	XScuGic_Enable(&IntcInstance, UART_INT_IRQ_ID);
+	XScuGic_Enable(&xInterruptController, UART_INT_IRQ_ID);
 	IntrMask =
 			XUARTPS_IXR_TOUT | XUARTPS_IXR_PARITY | XUARTPS_IXR_FRAMING |
 			XUARTPS_IXR_OVER | XUARTPS_IXR_TXEMPTY | XUARTPS_IXR_RXFULL |

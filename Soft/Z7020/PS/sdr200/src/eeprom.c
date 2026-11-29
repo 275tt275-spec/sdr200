@@ -52,11 +52,11 @@
 #define MAIN_THREAD_STACKSIZE   2048
 
 static uint8_t eeprom_const[16384];
-static uint8_t eeprom_vars[EEPROM_VARS_LENGHT];
+static uint8_t eeprom_vars[EEPROM_VARS_LENGTH];
 s_eeprom_vars* e_vars = (s_eeprom_vars*)&eeprom_vars[sizeof(uint32_t)];
 s_eeprom_const* e_const = (s_eeprom_const*)&eeprom_const[sizeof(uint32_t)];
 
-extern XScuGic IntcInstance;
+extern XScuGic xInterruptController;
 XSpiPs Spi1Instance;
 static uint8_t write_buffer[1024];
 static uint8_t read_buffer[1024];
@@ -69,7 +69,7 @@ static xTaskHandle xChangedTask;
 static QueueHandle_t xQueue = NULL;
 static EventGroupHandle_t xCreatedEventGroup;
 static EventGroupHandle_t xChangedEvents;
-static uint32_t vars_page = 0;
+static uint32_t vars_counter = 0;
 
 void SpiHandler(void *CallBackRef, u32 StatusEvent, unsigned int ByteCount);
 static void eeprom_thread(void *p);
@@ -162,12 +162,15 @@ void eeprom_write_const(void)
 
 void eeprom_write_vars(void)
 {
-	*(uint32_t*)eeprom_vars = vars_page;
+	vars_counter++;
+	*(uint32_t*)eeprom_vars = vars_counter;
 	uint16_t crc16 = CalcCrcFast(eeprom_vars, sizeof(eeprom_vars) - 2);
 	eeprom_vars[sizeof(eeprom_vars) - 2] = (uint8_t)(crc16 & (0x00FF));
 	eeprom_vars[sizeof(eeprom_vars) - 1] = (uint8_t)((crc16 >> 8) & (0x00FF));
-	eeprom_write((vars_page * EEPROM_VARS_LENGHT) + EEPROM_VARS_OFFSET, sizeof(eeprom_vars), eeprom_vars);
-	vars_page++;
+
+	uint32_t slot = vars_counter % EEPROM_VARS_SLOTS;
+	uint32_t addr_write = EEPROM_VARS_OFFSET + (slot * EEPROM_VARS_LENGTH);
+	eeprom_write(addr_write, sizeof(eeprom_vars), eeprom_vars);
 }
 
 void eeprom_read_const(void)
@@ -186,33 +189,33 @@ void eeprom_read_vars(void)
 {
 	uint16_t crc16;
 	uint32_t page = 0, read_page;
-	uint32_t last_page = 0;
+	uint32_t last_counter = 0;
 
-	for(read_page = 0; read_page < (EEPROM_VARS_SIZE / EEPROM_VARS_LENGHT); read_page ++)
+	for(read_page = 0; read_page < (EEPROM_VARS_SIZE / EEPROM_VARS_LENGTH); read_page ++)
 	{
-		eeprom_read(EEPROM_VARS_OFFSET + (read_page * EEPROM_VARS_LENGHT), EEPROM_VARS_LENGHT, eeprom_vars);
-		crc16 = CalcCrcFast(eeprom_vars, EEPROM_VARS_LENGHT - 2);
-		if((eeprom_vars[EEPROM_VARS_LENGHT - 2] == (uint8_t)(crc16 & (0x00FF))) &&
-				(eeprom_vars[EEPROM_VARS_LENGHT - 1] == (uint8_t)((crc16 >> 8) & (0x00FF))))
+		eeprom_read(EEPROM_VARS_OFFSET + (read_page * EEPROM_VARS_LENGTH), EEPROM_VARS_LENGTH, eeprom_vars);
+		crc16 = CalcCrcFast(eeprom_vars, EEPROM_VARS_LENGTH - 2);
+		if((eeprom_vars[EEPROM_VARS_LENGTH - 2] == (uint8_t)(crc16 & (0x00FF))) &&
+				(eeprom_vars[EEPROM_VARS_LENGTH - 1] == (uint8_t)((crc16 >> 8) & (0x00FF))))
 		{
-			if(last_page < *(uint32_t*)eeprom_vars)
+			if(last_counter < *(uint32_t*)eeprom_vars)
 			{
-				last_page = *(uint32_t*)eeprom_vars;
+				last_counter = *(uint32_t*)eeprom_vars;
 				page = read_page;
 			}
 		}
 	}
 
-	if(last_page == 0)
+	if(last_counter == 0)
 	{
-		vars_page = 1;
+		vars_counter = 1;
 		eeprom_set_vars();
 		eeprom_write_vars();
 	}
 	else
 	{
-		eeprom_read(EEPROM_VARS_OFFSET + (page * EEPROM_VARS_LENGHT), EEPROM_VARS_LENGHT, eeprom_vars);
-		vars_page = *(uint32_t*)eeprom_vars;
+		eeprom_read(EEPROM_VARS_OFFSET + (page * EEPROM_VARS_LENGTH), EEPROM_VARS_LENGTH, eeprom_vars);
+		vars_counter = *(uint32_t*)eeprom_vars;
 	}
 }
 
@@ -452,7 +455,7 @@ static void eeprom_thread(void *p)
 	 * Connect the Spi device to the interrupt subsystem such that
 	 * interrupts can occur. This function is application specific
 	 */
-	Status = XScuGic_Connect(&IntcInstance, SPI_INTR_ID,
+	Status = XScuGic_Connect(&xInterruptController, SPI_INTR_ID,
 				 (Xil_ExceptionHandler)XSpiPs_InterruptHandler,
 				 (void *)&Spi1Instance);
 	if (Status != XST_SUCCESS) {
@@ -462,7 +465,7 @@ static void eeprom_thread(void *p)
 	/*
 	 * Enable the interrupt for the Spi device.
 	 */
-	XScuGic_Enable(&IntcInstance, SPI_INTR_ID);
+	XScuGic_Enable(&xInterruptController, SPI_INTR_ID);
 
 	for( ;; )
 	{

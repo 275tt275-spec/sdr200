@@ -59,7 +59,6 @@ typedef enum tag_tx_input {
 } e_tx_input;
 
 typedef struct tag_hw_device {
-	XScuGic* IntcInstance;
 	XSpiPs SpiInstance;
 	XGpioPs GpioInstance;
 	XIicPs IicInstance;

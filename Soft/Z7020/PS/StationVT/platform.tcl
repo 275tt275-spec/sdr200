@@ -113,3 +113,25 @@ bsp reload
 domain active {freertos10_xilinx_domain}
 bsp reload
 bsp reload
+platform active {StationVT}
+domain active {freertos10_xilinx_domain}
+bsp reload
+bsp config stdout "ps7_coresight_comp_0"
+bsp write
+bsp reload
+catch {bsp regenerate}
+bsp config stdout "ps7_coresight_comp_0"
+bsp reload
+platform clean
+platform generate
+bsp config total_heap_size "65536"
+bsp config total_heap_size "1048576"
+bsp write
+bsp reload
+catch {bsp regenerate}
+platform clean
+platform generate
+platform active {StationVT}
+platform config -updatehw {D:/projects/sdr200/Soft/Z7020/PL/XC7Z020_wrapper.xsa}
+platform clean
+platform generate

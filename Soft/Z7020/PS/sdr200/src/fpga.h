@@ -181,8 +181,6 @@ typedef struct tag_adc
 
 void fpga_init(void);
 void fpga_tick(void);
-void fpga_write(uint16_t addr, uint32_t value);
-uint32_t fpga_read(uint16_t addr);
 void fpga_RXA_DDSNR(uint32_t value);
 void fpga_RXA_DDSWB(uint32_t value);
 void fpga_RXA_MOD(uint32_t value);

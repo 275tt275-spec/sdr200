@@ -29,8 +29,8 @@
 struct netif server_netif;
 static volatile int nw_thread_done = 0;
 struct udp_pcb *pcb;
-static uint32_t mServerIP = 0;
-static uint16_t mServerIQPort = PORT_DDC0_DEFAULT;
+static volatile uint32_t mServerIP = 0;
+static volatile uint16_t mServerIQPort = PORT_DDC0_DEFAULT;
 #define ETH_LINK_DETECT_INTERVAL	250
 static volatile int mEnableDDC = 0;
 static s_extio extioAnswer;
@@ -149,7 +149,7 @@ static void udp_recv_traffic(void *arg, struct udp_pcb *tpcb,
 	case EXTIO_COMMAND_SEARCH:
 	{
 		ip_addr_t *ip = &server_netif.ip_addr;
-		xil_printf("udp_recv_traffic: EXTIO_COMMAND_SEARCH\n");
+		xil_printf("udp_recv_traffic: EXTIO_COMMAND_SEARCH\r\n");
 		mServerIP = addr->addr;
 		searchPort = atoi((char*)&pExtio->payload[6]);
 
@@ -167,7 +167,7 @@ static void udp_recv_traffic(void *arg, struct udp_pcb *tpcb,
 	}
 	case EXTIO_COMMAND_STARTHW:
 	{
-		xil_printf("udp_recv_traffic: EXTIO_COMMAND_STARTHW\n");
+		xil_printf("udp_recv_traffic: EXTIO_COMMAND_STARTHW\r\n");
 		mEnableDDC = 1;
 		mServerIP = addr->addr;
 		memcpy(&mServerIQPort, pExtio->payload, sizeof(mServerIQPort));
@@ -181,7 +181,7 @@ static void udp_recv_traffic(void *arg, struct udp_pcb *tpcb,
 		break;
 	}
 	case EXTIO_COMMAND_STOPHW:
-		xil_printf("udp_recv_traffic: EXTIO_COMMAND_STOPHW\n");
+		xil_printf("udp_recv_traffic: EXTIO_COMMAND_STOPHW\r\n");
 		mEnableDDC = 0;
 		break;
 	case EXTIO_COMMAND_SETHWLO:
@@ -333,6 +333,8 @@ static void ethernet_thread(void *p)
 			tcpip_callback(dhcp_stop_cb, &server_netif);
 			dhcp_active = 0;
 			mEnableDDC = 0;
+			mServerIP = 0;
+			mServerIQPort = PORT_DDC0_DEFAULT;
 		}
 
 		/* 3. Мониторинг получения адреса по DHCP */

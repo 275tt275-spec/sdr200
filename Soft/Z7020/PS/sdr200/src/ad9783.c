@@ -177,7 +177,7 @@ void ad9783_InitTXADac(void)
 	vTaskDelay(pdMS_TO_TICKS( 100 ));
 
 //    uint8_t rValue = ad9783_read(AD9783_REG_DAC1_FSC);
-//    xil_printf("ad9783: DAC1 FSC 0x%02X\n", rValue);
+//    xil_printf("ad9783: DAC1 FSC 0x%02X\r\n", rValue);
     ad9783_write(AD9783_REG_DATA_CONTROL, (1 << 4));
     ad9783_write(AD9783_REG_MIX_MODE, 0);
 
@@ -199,7 +199,7 @@ static void ad9783_SetTxDacReal(uint32_t value)
 	ad9783_write(AD9783_REG_DAC2_FSC, value & 0xFF);  // DAC2 FSC
 	ad9783_write(AD9783_REG_DAC2_FSC_MSBS, (value >> 8) & 0x03);  // DAC2 FSC
 }
-
+#if 0
 static uint8_t ad9783_read(uint8_t reg)
 {
     uint8_t send[2] = {(uint8_t)(reg & 0x7F), 0};
@@ -222,6 +222,48 @@ static void ad9783_write(uint8_t reg, uint8_t value)
     XSpiPs_PolledTransfer(&Spi1Instance, send, NULL, 2);
     xSemaphoreGive(xSPI1Sem);
 }
+#else
+#include "xscugic.h"
+
+extern XScuGic xInterruptController;
+#define SPI1_INTR_ID    XPAR_XSPIPS_1_INTR
+
+static uint8_t ad9783_read(uint8_t reg)
+{
+    uint8_t send[2] = {(uint8_t)(reg | 0x80), 0};
+    uint8_t rcv[2] = {0};
+
+    if (xSemaphoreTake(xSPI1Sem, pdMS_TO_TICKS(4000)) == pdTRUE)
+    {
+        // Запрещаем прерывание SPI на время поллинга, чтобы не будить SpiHandler от EEPROM
+        XScuGic_Disable(&xInterruptController, SPI1_INTR_ID);
+
+        XSpiPs_SetSlaveSelect(&Spi1Instance, AD9783_SPI_SELECT);
+        XSpiPs_PolledTransfer(&Spi1Instance, send, rcv, 2);
+
+        XScuGic_Enable(&xInterruptController, SPI1_INTR_ID);
+        xSemaphoreGive(xSPI1Sem);
+    }
+
+    return rcv[1];
+}
+
+static void ad9783_write(uint8_t reg, uint8_t value)
+{
+    uint8_t send[2] = {(uint8_t)(reg & 0x7F), value};
+
+    if (xSemaphoreTake(xSPI1Sem, pdMS_TO_TICKS(4000)) == pdTRUE)
+    {
+        XScuGic_Disable(&xInterruptController, SPI1_INTR_ID);
+
+        XSpiPs_SetSlaveSelect(&Spi1Instance, AD9783_SPI_SELECT);
+        XSpiPs_PolledTransfer(&Spi1Instance, send, NULL, 2);
+
+        XScuGic_Enable(&xInterruptController, SPI1_INTR_ID);
+        xSemaphoreGive(xSPI1Sem);
+    }
+}
+#endif
 
 void _ad9783_write(uint8_t reg, uint8_t value)
 {

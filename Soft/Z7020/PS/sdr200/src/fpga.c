@@ -22,6 +22,9 @@ static XLlFifo Fifo;
 static uint32_t iq_buffer[UDPIO_PACKET_SIZE/sizeof(uint32_t)];
 static uint32_t fpga_status;
 static int nOldPtt = 0;
+static inline void fpga_write(uint16_t addr, uint32_t value);
+static inline uint32_t fpga_read(uint16_t addr);
+static void fpga_write_fir(uint16_t reg_addr, const uint32_t* coeffs, size_t count);
 
 void fpga_init(void)
 {
@@ -58,6 +61,7 @@ void fpga_tick(void)
 {
 	static int nReadStatus = 0;
 	int n;
+#if 0
 	uint32_t words = XLlFifo_iRxOccupancy(&Fifo);
 	if(words >= (UDPIO_PACKET_SIZE / sizeof(iq_buffer[0])))
 	{
@@ -68,7 +72,13 @@ void fpga_tick(void)
 
 		ethernet_SendIQ((uint8_t*)iq_buffer, sizeof(iq_buffer));
 	}
-
+#else
+	uint32_t word_count = UDPIO_PACKET_SIZE / sizeof(iq_buffer[0]);
+	if (XLlFifo_iRxOccupancy(&Fifo) >= word_count) {
+	    XLlFifo_Read(&Fifo, iq_buffer, UDPIO_PACKET_SIZE);
+	    ethernet_SendIQ((uint8_t*)iq_buffer, sizeof(iq_buffer));
+	}
+#endif
 	if(++nReadStatus == READ_STATUS_TIMEOUT)
 	{
 		nReadStatus = 0;
@@ -131,26 +141,17 @@ void fpga_RXA_AGC(s_agc* agc)
 
 void fpga_RXA_FOS(const uint32_t* p)
 {
-	fpga_write(FPGA_RXA_FOS_COEFF, *p++ | (1 << 31));
-
-	for(int n = 0; n < 63; n++)
-		fpga_write(FPGA_RXA_FOS_COEFF, *p++);
+	fpga_write_fir(FPGA_RXA_FOS_COEFF, p, 64);
 }
 
 void fpga_RXA_LP(const uint32_t* p)
 {
-	fpga_write(FPGA_RXA_AUDIO_LP, *p++ | (1 << 31));
-
-	for(int n = 0; n < 31; n++)
-		fpga_write(FPGA_RXA_AUDIO_LP, *p++);
+	fpga_write_fir(FPGA_RXA_AUDIO_LP, p, 32);
 }
 
 void fpga_RXA_HP(const uint32_t* p)
 {
-	fpga_write(FPGA_RXA_AUDIO_HP, *p++ | (1 << 31));
-
-	for(int n = 0; n < 63; n++)
-		fpga_write(FPGA_RXA_AUDIO_HP, *p++);
+	fpga_write_fir(FPGA_RXA_AUDIO_HP, p, 64);
 }
 
 inline void fpga_RXA_AudioCorrect(uint8_t value)
@@ -370,6 +371,15 @@ void fpga_SetADC(s_adc* adc)
 //	fpga_write(FPGA_ADC_DC, (adc->adc1_dc << 16) | adc->adc0_dc);
 }
 
+static void fpga_write_fir(uint16_t reg_addr, const uint32_t* coeffs, size_t count)
+{
+    if (coeffs == NULL || count == 0) return;
+    fpga_write(reg_addr, coeffs[0] | (1UL << 31));
+    for (size_t n = 1; n < count; n++) {
+        fpga_write(reg_addr, coeffs[n]);
+    }
+}
+
 inline void fpga_write(uint16_t addr, uint32_t value)
 {
 	XBram_WriteReg(XPAR_BRAM_0_BASEADDR, addr << 2, value);
@@ -379,4 +389,6 @@ inline uint32_t fpga_read(uint16_t addr)
 {
 	return XBram_ReadReg(XPAR_BRAM_0_BASEADDR, addr << 2);
 }
+
+
 

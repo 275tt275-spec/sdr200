@@ -4318,8 +4318,11 @@
         "xci_path": "ip\\XC7Z020_axi_intc_0_0_1\\XC7Z020_axi_intc_0_0.xci",
         "inst_hier_path": "axi_intc_0",
         "parameters": {
+          "C_IRQ_CONNECTION": {
+            "value": "1"
+          },
           "C_IRQ_IS_LEVEL": {
-            "value": "0"
+            "value": "1"
           },
           "C_PROCESSOR_CLK_FREQ_MHZ": {
             "value": "200"

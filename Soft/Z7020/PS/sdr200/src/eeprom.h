@@ -15,15 +15,18 @@
 #define EEPROM_CONST_OFFSET	0
 #define EEPROM_VARS_OFFSET	16384
 #define EEPROM_VARS_SIZE	49152
-#define EEPROM_VARS_LENGHT	2048
+#define EEPROM_VARS_LENGTH	2048
 #define EEPROM_FREQ_POINTS	128
+#define EEPROM_PAGE_SIZE	256                // Аппаратная страница 25CSM04
+#define EEPROM_VARS_SLOTS (EEPROM_VARS_SIZE / EEPROM_VARS_LENGTH)
 
 typedef struct tag_eeprom_message
 {
 	uint8_t type;
-	uint16_t address;
+	uint32_t address;
 	size_t bytes;
 	uint8_t* data;
+	TaskHandle_t caller;   // Задача, ожидающая завершения операции
 } s_eeprom_message;
 
 typedef struct tag_eeprom_freq

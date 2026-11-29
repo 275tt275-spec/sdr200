@@ -36,7 +36,7 @@
 
 extern struct netif server_netif;
 static xTaskHandle xCreatedTask;
-extern XScuGic IntcInstance;
+extern XScuGic xInterruptController;
 static s_kenwwood_vars vars;
 static char m_out[MAX_EXT_PACKET_BYTES];
 static char rcv_buffer[1024];
@@ -166,7 +166,7 @@ void kenwood_init(void)
 	}
 
 	XUartPs_SetHandler(&UartPs, (XUartPs_Handler)UartHandler, &UartPs);
-	Status = XScuGic_Connect(&IntcInstance, UART_INT_IRQ_ID,
+	Status = XScuGic_Connect(&xInterruptController, UART_INT_IRQ_ID,
 				 (Xil_ExceptionHandler) XUartPs_InterruptHandler,
 				 (void *) &UartPs);
 	if (Status != XST_SUCCESS) {
@@ -174,7 +174,7 @@ void kenwood_init(void)
 	}
 
 	/* Enable the interrupt for the device */
-	XScuGic_Enable(&IntcInstance, UART_INT_IRQ_ID);
+	XScuGic_Enable(&xInterruptController, UART_INT_IRQ_ID);
 	IntrMask =
 			XUARTPS_IXR_TOUT | XUARTPS_IXR_PARITY | XUARTPS_IXR_FRAMING |
 			XUARTPS_IXR_OVER | XUARTPS_IXR_TXEMPTY | XUARTPS_IXR_RXFULL |

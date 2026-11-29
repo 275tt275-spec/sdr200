@@ -974,149 +974,69 @@ static void ksz9031WriteMmdReg(XEmacPs *xemacpsp, u32_t phy_addr, uint8_t devAdd
 
 static u32_t get_Microchip_phy_speed(XEmacPs *xemacpsp, u32_t phy_addr)
 {
-    u16_t temp;
     u16_t control;
     u16_t status;
     u16_t status_speed;
     u32_t timeout_counter = 0;
 
     xil_printf("Start PHY autonegotiation \r\n");
-#if 0
-
-    XEmacPs_PhyWrite(xemacpsp,phy_addr, IEEE_PAGE_ADDRESS_REGISTER, 2);
-    XEmacPs_PhyRead(xemacpsp, phy_addr, IEEE_CONTROL_REG_MAC, &control);
-    control |= IEEE_RGMII_TXRX_CLOCK_DELAYED_MASK;
-    XEmacPs_PhyWrite(xemacpsp, phy_addr, IEEE_CONTROL_REG_MAC, control);
-
-    XEmacPs_PhyWrite(xemacpsp, phy_addr, IEEE_PAGE_ADDRESS_REGISTER, 0);
-
-    XEmacPs_PhyRead(xemacpsp, phy_addr, IEEE_AUTONEGO_ADVERTISE_REG, &control);
-    control |= IEEE_ASYMMETRIC_PAUSE_MASK;
-    control |= IEEE_PAUSE_MASK;
-    control |= ADVERTISE_100;
-    control |= ADVERTISE_10;
-    XEmacPs_PhyWrite(xemacpsp, phy_addr, IEEE_AUTONEGO_ADVERTISE_REG, control);
-
-    XEmacPs_PhyRead(xemacpsp, phy_addr, IEEE_1000_ADVERTISE_REG_OFFSET,
-                    &control);
-    control |= ADVERTISE_1000;
-    XEmacPs_PhyWrite(xemacpsp, phy_addr, IEEE_1000_ADVERTISE_REG_OFFSET,
-                    control);
-
-    XEmacPs_PhyWrite(xemacpsp, phy_addr, IEEE_PAGE_ADDRESS_REGISTER, 0);
-    XEmacPs_PhyRead(xemacpsp, phy_addr, IEEE_COPPER_SPECIFIC_CONTROL_REG,&control);
-    control |= (7 << 12); /* max number of gigabit attempts */
-    control |= (1 << 11); /* enable downshift */
-    XEmacPs_PhyWrite(xemacpsp, phy_addr, IEEE_COPPER_SPECIFIC_CONTROL_REG,control);
-    XEmacPs_PhyRead(xemacpsp, phy_addr, IEEE_CONTROL_REG_OFFSET, &control);
-    control |= IEEE_CTRL_AUTONEGOTIATE_ENABLE;
-    control |= IEEE_STAT_AUTONEGOTIATE_RESTART;
-    XEmacPs_PhyWrite(xemacpsp, phy_addr, IEEE_CONTROL_REG_OFFSET, control);
-
-    XEmacPs_PhyRead(xemacpsp, phy_addr, IEEE_CONTROL_REG_OFFSET, &control);
-    control |= IEEE_CTRL_RESET_MASK;
-    XEmacPs_PhyWrite(xemacpsp, phy_addr, IEEE_CONTROL_REG_OFFSET, control);
-
-    while (1) {
-        XEmacPs_PhyRead(xemacpsp, phy_addr, IEEE_CONTROL_REG_OFFSET, &control);
-        if (control & IEEE_CTRL_RESET_MASK)
-            continue;
-        else
-            break;
-    }
-
-    XEmacPs_PhyRead(xemacpsp, phy_addr, IEEE_STATUS_REG_OFFSET, &status);
-
-    xil_printf("Waiting for PHY to complete autonegotiation.\r\n");
-
-    while ( !(status & IEEE_STAT_AUTONEGOTIATE_COMPLETE) ) {
-        sleep(1);
-        XEmacPs_PhyRead(xemacpsp, phy_addr,
-                        IEEE_COPPER_SPECIFIC_STATUS_REG_2,  &temp);
-        timeout_counter++;
-
-        if (timeout_counter == 30) {
-            xil_printf("Auto negotiation error \r\n");
-            return XST_FAILURE;
-        }
-        XEmacPs_PhyRead(xemacpsp, phy_addr, IEEE_STATUS_REG_OFFSET, &status);
-    }
-    xil_printf("autonegotiation complete \r\n");
-#else
-
     xil_printf("Initializing KSZ9031...\r\n");
-    //Reset PHY transceiver
+
+    // 1. Сброс PHY
     XEmacPs_PhyWrite(xemacpsp, phy_addr, KSZ9031_BMCR, KSZ9031_BMCR_RESET);
-
-    //Wait for the reset to complete
-    while(1)
-    {
-    	XEmacPs_PhyRead(xemacpsp, phy_addr, KSZ9031_BMCR, &control);
-		if (control & KSZ9031_BMCR_RESET)
-			continue;
-		else
-			break;
+    while (1) {
+        XEmacPs_PhyRead(xemacpsp, phy_addr, KSZ9031_BMCR, &control);
+        if ((control & KSZ9031_BMCR_RESET) == 0) {
+            break;
+        }
     }
-#if 0
-    XEmacPs_PhyRead(xemacpsp, phy_addr, IEEE_AUTONEGO_ADVERTISE_REG, &control);  //reg 0x04
-    control |= IEEE_ASYMMETRIC_PAUSE_MASK;   //0x0800
-    control |= IEEE_PAUSE_MASK;
-    control |= ADVERTISE_100;
-    control |= ADVERTISE_10;
-    XEmacPs_PhyWrite(xemacpsp, phy_addr, IEEE_AUTONEGO_ADVERTISE_REG, control);
 
-    XEmacPs_PhyRead(xemacpsp, phy_addr, IEEE_1000_ADVERTISE_REG_OFFSET, &control); // 1000BASE-T Control
-    control |= ADVERTISE_1000; // Advertise PHY is 1000BASE-T full-duplex capable, Advertise PHY is 1000BASE-T half-duplex capable
-    XEmacPs_PhyWrite(xemacpsp, phy_addr, IEEE_1000_ADVERTISE_REG_OFFSET, control);
-#endif
-    //Change the FLP interval to 16ms (silicon errata workaround 5)
+    // Обязательная пауза после сброса для стабилизации страпов KSZ9031
+    vTaskDelay(pdMS_TO_TICKS(50));
+
+    // 2. Errata workaround: интервал FLP = 16 мс
     ksz9031WriteMmdReg(xemacpsp, phy_addr, KSZ9031_AN_FLP_BURST_TRANSMIT_HI, 0x0006);
     ksz9031WriteMmdReg(xemacpsp, phy_addr, KSZ9031_AN_FLP_BURST_TRANSMIT_LO, 0x1A80);
 
-    ksz9031WriteMmdReg(xemacpsp, phy_addr, KSZ9031_RGMII_CTRL_SIGNAL_PAD_SKEW, (0x7 << 4) | (0x7 << 0));
-    ksz9031WriteMmdReg(xemacpsp, phy_addr, KSZ9031_RGMII_RX_DATA_PAD_SKEW, (0x7 << 12) | (0x7 << 8) | (0x7 << 4) | (0x7 << 0));
-    ksz9031WriteMmdReg(xemacpsp, phy_addr, KSZ9031_RGMII_TX_DATA_PAD_SKEW, (0x7 << 12) | (0x7 << 8) | (0x7 << 4) | (0x7 << 0));
-    ksz9031WriteMmdReg(xemacpsp, phy_addr, KSZ9031_GMII_CLK_PAD_SKEW, (0xF << 5) | (0x1F << 0));
+    // 3. Настройка RGMII skew (0x14 для RX_CLK и GTX_CLK)
+    ksz9031WriteMmdReg(xemacpsp, phy_addr, KSZ9031_RGMII_CTRL_SIGNAL_PAD_SKEW, (0x7 << 4) | 0x7);
+    ksz9031WriteMmdReg(xemacpsp, phy_addr, KSZ9031_RGMII_RX_DATA_PAD_SKEW, 0x7777);
+    ksz9031WriteMmdReg(xemacpsp, phy_addr, KSZ9031_RGMII_TX_DATA_PAD_SKEW, 0x7777);
+    ksz9031WriteMmdReg(xemacpsp, phy_addr, KSZ9031_GMII_CLK_PAD_SKEW, (0x14 << 5) | 0x14);
 
-    //Restart auto-negotiation for the 16ms FLP interval setting to take effect
-    XEmacPs_PhyWrite(xemacpsp, phy_addr, KSZ9031_BMCR, KSZ9031_BMCR_AN_EN |
-       KSZ9031_BMCR_RESTART_AN);
-#if 0
-    //The PHY will generate interrupts when link status changes are detected
-    XEmacPs_PhyRead(xemacpsp, phy_addr, KSZ9031_PHYCON, &control);
-    control |= (1 << 14); // Interrupt pin active high
-    XEmacPs_PhyWrite(xemacpsp, phy_addr, KSZ9031_PHYCON, control);
-    XEmacPs_PhyWrite(xemacpsp, phy_addr, KSZ9031_ICSR, KSZ9031_ICSR_LINK_DOWN_IE |
-       KSZ9031_ICSR_LINK_UP_IE);
-#endif
-	xil_printf("Waiting for PHY to complete auto-negotiation.\r\n");
-	timeout_counter = 0;
-	XEmacPs_PhyRead(xemacpsp, phy_addr, KSZ9031_BMSR, &status);
-	while ( !(status & KSZ9031_BMSR_AN_COMPLETE) ) {
-		vTaskDelay( pdMS_TO_TICKS( 500 ));
-		timeout_counter++;
+    // 4. Перезапуск автосогласования (регистры ANAR=0x01E1 и GBCR=0x0300 уже настроены после сброса!)
+    XEmacPs_PhyWrite(xemacpsp, phy_addr, KSZ9031_BMCR, KSZ9031_BMCR_AN_EN | KSZ9031_BMCR_RESTART_AN);
 
-		if (timeout_counter == 30) {
-			xil_printf("Auto-negotiation error \r\n");
-			return XST_FAILURE;
-		}
-		XEmacPs_PhyRead(xemacpsp, phy_addr, KSZ9031_BMSR, &status);
-	}
-#endif
-	xil_printf("Auto-negotiation complete \r\n");
+    xil_printf("Waiting for PHY to complete auto-negotiation.\r\n");
+    timeout_counter = 0;
 
-  // Read from Microchip page 0, register 0x1F (PHY Control)
-  // http://ww1.microchip.com/downloads/en/DeviceDoc/00002117F.pdf
+    XEmacPs_PhyRead(xemacpsp, phy_addr, KSZ9031_BMSR, &status);
+    while (!(status & KSZ9031_BMSR_AN_COMPLETE)) {
+        vTaskDelay(pdMS_TO_TICKS(500));
+        timeout_counter++;
+
+        if (timeout_counter >= 30) {
+            xil_printf("Auto-negotiation error (BMSR=0x%04X)\r\n", status);
+            return XST_FAILURE;
+        }
+        XEmacPs_PhyRead(xemacpsp, phy_addr, KSZ9031_BMSR, &status);
+    }
+
+    xil_printf("Auto-negotiation complete \r\n");
+
+    // 5. Читаем итоговую скорость из регистра 0x1F (PHY Control)
     XEmacPs_PhyRead(xemacpsp, phy_addr, KSZ9031_PHYCON, &status_speed);
-    if (status_speed & (1 << 6))
+    if (status_speed & (1 << 6)) {
         return 1000;
-    else if(status_speed & (1 << 5))
+    } else if (status_speed & (1 << 5)) {
         return 100;
-    else if(status_speed & (1 << 4))
+    } else if (status_speed & (1 << 4)) {
         return 10;
+    }
 
-    return XST_SUCCESS;
+    return XST_FAILURE;
 }
+
 
 static u32_t get_IEEE_phy_speed(XEmacPs *xemacpsp, u32_t phy_addr)
 {

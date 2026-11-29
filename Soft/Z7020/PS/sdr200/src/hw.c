@@ -43,7 +43,8 @@
 
 extern void SendToCore1Uint32(uint32_t type, uint32_t value);
 extern void SendToCore1(uint32_t type, uint32_t len, void* value);
-extern XScuGic IntcInstance;
+// Используем системный контроллер прерываний FreeRTOS!
+extern XScuGic xInterruptController;
 s_hw_device hw_device;
 static s_linear linear = {0};
 static s_limiter limiter = {0x3FFF, 0x1FFF, 0x0400, 0x1000, 0x1D9A};
@@ -52,6 +53,33 @@ static int isTuneMode = 0;
 static void SpiHandler(void *CallBackRef, u32 StatusEvent, unsigned int ByteCount);
 static void IICHandler(void *CallBackRef, u32 Event);
 static void prvVrefTask( void *pvParameters );
+
+static int hw_SetupInterrupt(void)
+{
+	int Status;
+
+	XScuGic_SetPriorityTriggerType(&xInterruptController, SPI_INTR_ID, 0xA0, 0x1);
+
+	// 2. Подключаем обработчик к системному xInterruptController
+	Status = XScuGic_Connect(&xInterruptController, SPI_INTR_ID,
+				 (Xil_ExceptionHandler)XSpiPs_InterruptHandler,
+				 (void *)&hw_device.SpiInstance);
+	if (Status != XST_SUCCESS) {
+		return Status;
+	}
+
+	Status = XScuGic_Connect(&xInterruptController, IIC_INT_VEC_ID,
+				 (Xil_InterruptHandler)XIicPs_MasterInterruptHandler,
+				 (void *)&hw_device.IicInstance);
+	if (Status != XST_SUCCESS) {
+		return Status;
+	}
+
+	XScuGic_Enable(&xInterruptController, IIC_INT_VEC_ID);
+	XScuGic_Enable(&xInterruptController, SPI_INTR_ID);
+
+	return XST_SUCCESS;
+}
 
 void hw_Init(void)
 {
@@ -66,7 +94,6 @@ void hw_Init(void)
 	hw_device.xIICEventGroup = xEventGroupCreate();
 	hw_device.xUartSemaphore = xSemaphoreCreateMutex();
 	hw_device.xMaxBlockTime = pdMS_TO_TICKS( 4000 );
-	hw_device.IntcInstance = &IntcInstance;
 	hw_device.RFBand = 255;
 	hw_device.TXAlpf = 255;
 	hw_device.attMB1 = 255;
@@ -80,7 +107,7 @@ void hw_Init(void)
 	linear.agc_k = 5;
 	linear.phase_k = 5;
 	linear.diff = 0;
-	linear.prop = 1000;
+	linear.prop = 200;
 	linear.stab = 50;
 
 	linear.dc_i = 0;
@@ -124,23 +151,6 @@ void hw_Init(void)
 	 */
 	XSpiPs_SetStatusHandler(&hw_device.SpiInstance, &hw_device.SpiInstance,
 				(XSpiPs_StatusHandler) SpiHandler);
-
-	/*
-	 * Connect the Spi device to the interrupt subsystem such that
-	 * interrupts can occur. This function is application specific
-	 */
-	Status = XScuGic_Connect(&IntcInstance, SPI_INTR_ID,
-				 (Xil_ExceptionHandler)XSpiPs_InterruptHandler,
-				 (void *)&hw_device.SpiInstance);
-	if (Status != XST_SUCCESS) {
-		return;
-	}
-
-	/*
-	 * Enable the interrupt for the Spi device.
-	 */
-	XScuGic_Enable(&IntcInstance, SPI_INTR_ID);
-
 	/*
 	 * Set the Spi device as a master. External loopback is required.
 	 */
@@ -184,22 +194,9 @@ void hw_Init(void)
 	 */
 	XIicPs_SetSClk(&hw_device.IicInstance, IIC_SCLK_RATE);
 
-	/*
-	 * Connect the device driver handler that will be called when an
-	 * interrupt for the device occurs, the handler defined above performs
-	 * the specific interrupt processing for the device.
-	 */
-	Status = XScuGic_Connect(&IntcInstance, IIC_INT_VEC_ID,
-				 (Xil_InterruptHandler)XIicPs_MasterInterruptHandler,
-				 (void *)&hw_device.IicInstance);
-	if (Status != XST_SUCCESS) {
+	if (hw_SetupInterrupt() != XST_SUCCESS) {
 		return;
 	}
-
-	/*
-	 * Enable the interrupt for the Iic device.
-	 */
-	XScuGic_Enable(&IntcInstance, IIC_INT_VEC_ID);
 
 	XGpioPs_SetDirectionPin(&hw_device.GpioInstance, GPIO_ATT_LE0, 1);
 	XGpioPs_SetOutputEnablePin(&hw_device.GpioInstance, GPIO_ATT_LE0, 1);

@@ -172,4 +172,5 @@ set_property DONT_TOUCH false [get_cells -hier -filter {REF_NAME =~ *DSP48E1*}]
 set_property DONT_TOUCH false [get_nets -hier -filter {DRIVER_COUNT == 0}]
 
 set_property RAM_STYLE block [get_cells -hierarchical -filter {NAME =~ *axi_interconnect_0*}]
+create_clock -period 8.138 -name dco_clk [get_ports s_dco_p]
 
