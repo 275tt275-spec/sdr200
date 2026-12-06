@@ -115,6 +115,8 @@ architecture Behavioral of TXA_modulator16 is
     -- Переносим переменные в сигналы конвейера, чтобы Vivado создал физические регистры
     signal mult_res_reg   : signed(33 downto 0) := (others => '0');
     signal audio_valid_r1 : std_logic := '0';
+    signal fos_in_tdata_reg  : STD_LOGIC_VECTOR (31 downto 0) := (others => '0');
+    signal fos_in_tvalid_reg : STD_LOGIC := '0';
 
 begin
 
@@ -231,13 +233,21 @@ end process;
     iq_in_tdata <= A3E_envelope & x"0000" when (a3e_mod = '1') else j3e_data;                                      
     
     fos_in_tdata <= x"4000" & x"4000" when modulation = "10" else iq_in_tdata; -- CW
-    fos_in_tvalid <= s_axis_audio_tvalid when a3e_mod = '1' else j3e_data_valid_reg;
+    fos_in_tvalid <= audio_data_valid when a3e_mod = '1' else j3e_data_valid_reg;
+    
+process(aclk)
+begin
+    if rising_edge(aclk) then
+        fos_in_tdata_reg  <= fos_in_tdata;
+        fos_in_tvalid_reg <= fos_in_tvalid;
+    end if;
+end process;
 
 txa_fos_0 : TXA_fos16
     PORT MAP  (
         aclk => aclk,    
-        s_axis_tdata => fos_in_tdata,
-        s_axis_tvalid => fos_in_tvalid,
+        s_axis_tdata => fos_in_tdata_reg,
+        s_axis_tvalid => fos_in_tvalid_reg,
         m_axis_tdata => fos_out_tdata,
         m_axis_tvalid => fos_out_tvalid,
         s_axis_cfg_tdata => s_axis_cfg_tdata,

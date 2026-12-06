@@ -544,7 +544,7 @@ char* kenwood_RcvCmd(char* in)
         {
         	uint8_t attV, attC;
         	uint16_t phase;
-            char value[4];
+            char value[6];
             memcpy(value, &in[2], 3); value[3] = 0;
             attV = (uint8_t)atoi(value);
             memcpy(value, &in[5], 3); value[3] = 0;

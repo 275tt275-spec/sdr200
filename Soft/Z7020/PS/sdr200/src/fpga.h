@@ -42,6 +42,10 @@
 #define FPGA_TXA_CTRL_ADC1 	( 1 << 2 ) /* adc1 inversion*/
 #define FPGA_TXA_GAIN	    0x0203  /* txa resampler out gain */
 #define FPGA_TXA_RESET_OVER	0x0204  /* reset overflow reg */
+#define FPGA_TXA_TEST 		0x0205  /* TEST_REG */
+#define FPGA_TXA_TEST_BIST_MODE (1UL << 0) /* Бит 0: режим BIST (нули) */
+#define FPGA_TXA_TEST_BIST_TRIG (1UL << 1) /* Бит 1: запуск 16-тактового пакета */
+#define FPGA_TXA_TEST_BIST_CAL  (1UL << 2) /* Бит 2: меандр 0x5555/0xAAAA для SEEK */
 #define FPGA_TXA_AUDIO_SHIFT 0x021F /* audio inpit gain shift */
 
 // 0x022_  /* limiter */
@@ -61,7 +65,8 @@
 #define FPGA_TXA_J3E 		0x0244  /* PHASE STEP (J3E) */
 #define FPGA_TXA_FOS_COEFF 	0x0248  /* FOS COEFF 64  */
 #define FPGA_TXA_FOS_GAIN 	0x0249  /* FOS GAIN CORRECT */
-#define FPGA_TXA_TEST 		0x024F  /* TEST_REG */
+
+
 // 0x026_  /* resampler */
 // 0x028_  /* linear cmd */
 #define FPGA_LIN_READ_SELECT        0x0280
@@ -220,6 +225,8 @@ void fpga_LinearSetIQPhi(s_linear* lin);
 uint32_t fpga_SetStatus(void);
 uint32_t fpga_GetMaxValues(void);
 void fpga_SetADC(s_adc* adc);
-
+void fpga_TXA_BistMode(int enable);
+void fpga_TXA_BistTrigger(void);
+void fpga_TXA_BistCalMode(int enable);
 
 #endif /* SRC_FPGA_H_ */

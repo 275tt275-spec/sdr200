@@ -107,8 +107,8 @@ void hw_Init(void)
 	linear.agc_k = 5;
 	linear.phase_k = 5;
 	linear.diff = 0;
-	linear.prop = 200;
-	linear.stab = 50;
+	linear.prop = 2000;
+	linear.stab = 500;
 
 	linear.dc_i = 0;
 	linear.dc_q = 0;

@@ -7,8 +7,7 @@ use UNISIM.VComponents.all;
 
 entity TXA_channel16 is
     Port ( 
-        m_daci_tdata : out STD_LOGIC_VECTOR (15 downto 0);
-        m_dacq_tdata : out STD_LOGIC_VECTOR (15 downto 0);
+        m_dac_tdata : out STD_LOGIC_VECTOR (15 downto 0);
         s_axis_audio_tdata : in STD_LOGIC_VECTOR (23 downto 0);
         s_axis_audio_tvalid : in STD_LOGIC;
         s_adc_data_rx0 : in std_logic_vector(15 downto 0);
@@ -402,9 +401,8 @@ mux_0 : conv16x24
         dds_out_tdata   => open,
         dac_tdata       => dac_tdata
     );
-
-    m_daci_tdata <= dac_tdata;  
-    m_dacq_tdata <= dac_tdata; 
+    
+    m_dac_tdata <= dac_tdata;
     
 debug_1 : ila_2
     Port map (

@@ -390,5 +390,34 @@ inline uint32_t fpga_read(uint16_t addr)
 	return XBram_ReadReg(XPAR_BRAM_0_BASEADDR, addr << 2);
 }
 
+void fpga_TXA_BistMode(int enable)
+{
+    if (enable) {
+        fpga_write(FPGA_TXA_TEST, FPGA_TXA_TEST_BIST_MODE);
+    } else {
+        fpga_write(FPGA_TXA_TEST, 0);
+    }
+}
+
+void fpga_TXA_BistTrigger(void)
+{
+    /* Формируем передний фронт бита BIST_TRIG при включенном BIST_MODE */
+    fpga_write(FPGA_TXA_TEST, FPGA_TXA_TEST_BIST_MODE | FPGA_TXA_TEST_BIST_TRIG);
+
+    /* Небольшая пауза (считывание любого регистра гарантирует завершение AXI-транзакции) */
+    (void)fpga_read(FPGA_HW_CTRL);
+
+    /* Сбрасываем триггер, оставляя BIST_MODE активным (на выходе ЦАП снова 0x0000) */
+    fpga_write(FPGA_TXA_TEST, FPGA_TXA_TEST_BIST_MODE);
+}
+
+void fpga_TXA_BistCalMode(int enable)
+{
+    if (enable) {
+        fpga_write(FPGA_TXA_TEST, FPGA_TXA_TEST_BIST_MODE | FPGA_TXA_TEST_BIST_CAL);
+    } else {
+        fpga_write(FPGA_TXA_TEST, 0);
+    }
+}
 
 

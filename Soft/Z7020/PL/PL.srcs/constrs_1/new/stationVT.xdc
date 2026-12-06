@@ -172,5 +172,24 @@ set_property DONT_TOUCH false [get_cells -hier -filter {REF_NAME =~ *DSP48E1*}]
 set_property DONT_TOUCH false [get_nets -hier -filter {DRIVER_COUNT == 0}]
 
 set_property RAM_STYLE block [get_cells -hierarchical -filter {NAME =~ *axi_interconnect_0*}]
-create_clock -period 8.138 -name dco_clk [get_ports s_dco_p]
+
+# ==============================================================================
+# CDC-ограничения для интерфейса ЦАП AD9783 (модуль dac_out)
+# ==============================================================================
+
+# 1. Асинхронный сброс в домен dco_clk (вход CLR первого и последующих триггеров)
+set_false_path -to [get_pins -hier -filter {NAME =~ "*dac_out_0/sync_reset_reg_reg[*]/CLR"}]
+
+# 2. Синхронизация управляющих сигналов BIST из домена aclk в dco_clk
+# Ограничиваем задержку трассировки до 5.0 нс (с запасом для частот до 200 МГц)
+set_max_delay -datapath_only -from [get_cells -hier -filter {NAME =~ "*TXA_0/bist_ctrl_reg_reg[*]"}] \
+                               -to   [get_cells -hier -filter {NAME =~ "*dac_out_0/bist_mode_sync_reg[0]"}] 5.000
+
+set_max_delay -datapath_only -from [get_cells -hier -filter {NAME =~ "*TXA_0/bist_ctrl_reg_reg[*]"}] \
+                               -to   [get_cells -hier -filter {NAME =~ "*dac_out_0/bist_start_sync_reg[0]"}] 5.000
+                               
+set_max_delay -datapath_only -from [get_cells -hier -filter {NAME =~ "*TXA_0/bist_ctrl_reg_reg[*]"}] \
+                               -to   [get_cells -hier -filter {NAME =~ "*dac_out_0/bist_cal_sync_reg[0]"}] 5.000
+
+
 
