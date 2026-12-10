@@ -23,10 +23,10 @@
 #include "xstatus.h"
 #include "sleep.h"
 #include "vga.h"
-#include "fft.h"
+//#include "fft.h"
 
-#define GUI_THREAD_STACKSIZE 		2048 * 8
-#define FIFO_THREAD_STACKSIZE 		2048
+#define GUI_THREAD_STACKSIZE 		1024 * 64
+#define FIFO_THREAD_STACKSIZE 		1024 * 4
 #define GUI_PRIORITY				2
 #define FIFO_PRIORITY				tskIDLE_PRIORITY
 #define GPIO_DEVICE_ID				XPAR_XGPIOPS_0_DEVICE_ID
@@ -40,11 +40,18 @@
 #define VGA_LR_GPIO					(GPIO_EMIO_OFFSET + 5)
 
 extern void gui_thread(void *p);
+static void vMonitorTask(void *pvParameters);
 
 XGpioPs Gpio;
 
-uint32_t *lcd_framebuffer = (uint32_t *)0x0F000000;
+extern uint32_t *lv_buf_1;
+extern uint32_t *lv_buf_2;
 extern struct vga_creg_map					*vga;
+
+#include <stdint.h>
+#include "xil_printf.h"
+#include "xil_cache.h"
+#include "xtime_l.h"
 
 /**
  * @brief Заполняет видеобуфер тестовой таблицей (вертикальные цветные полосы и сетка)
@@ -66,14 +73,14 @@ void vga_fill_test_pattern(uint32_t *framebuffer_addr) {
         0x000000  // Черный
     };
 
-    uint32_t width_per_strip = LCD_WIDTH / 8;
+    uint32_t width_per_strip = SCREEN_WIDTH / 8;
 
-    for (uint32_t y = 0; y < LCD_HEIGHT; y++) {
-        for (uint32_t x = 0; x < LCD_WIDTH; x++) {
+    for (uint32_t y = 0; y < SCREEN_HEIGHT; y++) {
+        for (uint32_t x = 0; x < SCREEN_WIDTH; x++) {
             uint32_t pixel_color = 0;
 
             // 1. Рисуем сетку поверх (каждые 40 пикселей) и белую рамку по краям экрана
-            if (x == 0 || x == (LCD_WIDTH - 1) || y == 0 || y == (LCD_HEIGHT - 1) ||
+            if (x == 0 || x == (SCREEN_WIDTH - 1) || y == 0 || y == (SCREEN_HEIGHT - 1) ||
                 (x % 40 == 0) || (y % 40 == 0)) {
 
                 pixel_color = 0xFFFFFF; // Белая сетка
@@ -87,14 +94,14 @@ void vga_fill_test_pattern(uint32_t *framebuffer_addr) {
 
             // Запись пикселя в память фреймбуфера
             // Формат в памяти обычно XRGB, где старший байт не используется
-            framebuffer_addr[y * LCD_WIDTH + x] = pixel_color;
+            framebuffer_addr[y * SCREEN_WIDTH + x] = pixel_color;
         }
     }
 
     // Очистка кэша данных (Data Cache), чтобы Zynq принудительно сбросил данные из кэша в DDR3
     // Без этого DMA-контроллер в FPGA может прочитать старые/пустые данные из физической памяти
 //    #ifdef XILINX_XILCACHES_H
-    Xil_DCacheFlushRange((INTPTR)framebuffer_addr, LCD_WIDTH * LCD_HEIGHT * sizeof(uint32_t));
+    Xil_DCacheFlushRange((INTPTR)framebuffer_addr, SCREEN_WIDTH * SCREEN_HEIGHT * sizeof(uint32_t));
  //   #endif
 }
 
@@ -125,31 +132,37 @@ int main( void )
 	usleep(5000);
 	XGpioPs_WritePin(&Gpio, VGA_RST_GPIO, 1);
 
-//	vga_fill_test_pattern(lcd_framebuffer);
-//	set_vga_prams(VGA_1024X600_60HZ);
-//	vga->total_pixels = (vga_data->h_px * vga_data->v_ln) | DMA_FRAME_READY;
-
-
+#if 0
+	vga_fill_test_pattern(lv_buf_1);
+	vdma_start(lv_buf_1);
+#else
+	xTaskCreate( 	vMonitorTask,
+			( const char * ) "Monitor",
+			FIFO_THREAD_STACKSIZE,
+			NULL,
+			FIFO_PRIORITY,
+			NULL );
 #if 1
-
 	xTaskCreate( 	gui_thread, 					/* The function that implements the task. */
-					( const char * ) "GUI Scheduler", 		/* Text name for the task, provided to assist debugging only. */
+					( const char * ) "GUI", 		/* Text name for the task, provided to assist debugging only. */
 					GUI_THREAD_STACKSIZE, 	/* The stack allocated to the task. */
 					NULL, 						/* The task parameter is not used, so set to NULL. */
 					GUI_PRIORITY,			/* The task runs at the idle priority. */
 					NULL );
-
+#endif
+#if 0
 	xTaskCreate( 	fft_thread,
-			( const char * ) "FFT Scheduler", 		/* Text name for the task, provided to assist debugging only. */
+			( const char * ) "FFT", 		/* Text name for the task, provided to assist debugging only. */
 			FIFO_THREAD_STACKSIZE, 	/* The stack allocated to the task. */
 			NULL, 						/* The task parameter is not used, so set to NULL. */
 			FIFO_PRIORITY,			/* The task runs at the idle priority. */
 			NULL );
-
+#endif
+#endif
 
 	/* Start the tasks and timer running. */
 	vTaskStartScheduler();
-#endif
+
 	/* If all is well, the scheduler will now be running, and the following line
 	will never be reached.  If the following line does execute, then there was
 	insufficient FreeRTOS heap memory available for the idle and/or timer tasks
@@ -158,3 +171,59 @@ int main( void )
 	for( ;; );
 }
 
+// Счетчик циклов простоя CPU (volatile обязателен)
+static volatile uint32_t ulIdleCycleCount = 0;
+
+// Эталонное число циклов Idle за 1 секунду на пустом процессоре
+// (откалибруйте один раз, посмотрев вывод при остановленном GUI)
+#define MAX_IDLE_CYCLES_PER_SEC  41000000U
+
+void vApplicationIdleHook(void)
+{
+    ulIdleCycleCount++;
+}
+
+static void vMonitorTask(void *pvParameters)
+{
+    size_t free_now;
+    size_t free_min;
+    XTime t_prev, t_now;
+
+    XTime_GetTime(&t_prev);
+    ulIdleCycleCount = 0;
+
+    for (;;)
+    {
+        vTaskDelay(pdMS_TO_TICKS(5000)); // Ждем 5 секунд
+
+        // Считываем и сразу обнуляем счетчик простоя
+        uint32_t idle_ticks = ulIdleCycleCount;
+        ulIdleCycleCount = 0;
+
+        XTime_GetTime(&t_now);
+        // Точное прошедшее время в миллисекундах по аппаратному Global Timer
+        uint32_t elapsed_ms = (uint32_t)(((t_now - t_prev) * 1000ULL) / COUNTS_PER_SECOND);
+        t_prev = t_now;
+
+        // Пересчитываем итерации в количество за 1 секунду
+        uint32_t idle_per_sec = (elapsed_ms > 0) ? (uint32_t)(((uint64_t)idle_ticks * 1000ULL) / elapsed_ms) : 0;
+
+        // Вычисляем примерную загрузку CPU в процентах
+        uint32_t cpu_load = 0;
+        if (idle_per_sec < MAX_IDLE_CYCLES_PER_SEC) {
+            cpu_load = 100U - ((idle_per_sec * 100U) / MAX_IDLE_CYCLES_PER_SEC);
+        }
+
+        // Проверяем состояние кучи FreeRTOS
+        free_now = xPortGetFreeHeapSize();
+        free_min = xPortGetMinimumEverFreeHeapSize();
+
+        xil_printf("\r\n--- System Monitor ---\r\n");
+        xil_printf("Heap free: %u bytes | Min ever: %u bytes\r\n",
+                   (unsigned int)free_now,
+                   (unsigned int)free_min);
+        xil_printf("Idle rate: %u /s | Est. CPU Load: %u%%\r\n",
+                   (unsigned int)idle_per_sec,
+                   (unsigned int)cpu_load);
+    }
+}

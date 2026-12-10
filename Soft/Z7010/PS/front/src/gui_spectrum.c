@@ -30,7 +30,7 @@ static lv_chart_series_t* ser, * peak_ser = NULL;
 static lv_coord_t data_set[NFFT_SAMPLES / 2];
 static lv_coord_t data_set_peak[NFFT_SAMPLES / 2];
 static lv_coord_t data_set_nonfiltered[NFFT_SAMPLES / 2];
-static char* pFreq[VERTICAL_LINES];
+static char* pFreq[VERTICAL_LINES + 1];
 static char strFreq[VERTICAL_LINES][32];
 
 static void draw_event_cb(lv_event_t* e);
@@ -161,6 +161,8 @@ void gui_spectrum_init(lv_obj_t* scr, lv_coord_t x, lv_coord_t y, lv_coord_t w, 
     {
         pFreq[n] = strFreq[n];
     }
+    pFreq[VERTICAL_LINES] = NULL; // Обязательный терминатор для LVGL 9
+
     gui_spectrum_set_freq(14074000);
 //    lv_chart_refresh(chart); 
 #endif
@@ -183,7 +185,7 @@ void gui_spectrum_init(lv_obj_t* scr, lv_coord_t x, lv_coord_t y, lv_coord_t w, 
         data_set_nonfiltered[i] = 0;
     }
     lv_chart_set_point_count(chart, ARRAY_SIZE(data_set));
-//    lv_chart_set_ext_y_array(chart, ser, &data_set[0]);
+    lv_chart_set_ext_y_array(chart, ser, &data_set[0]);
 
     gui_wf_Init(chart_container, 0, heightChart + fontsize + 1, w, heightWaterfall, 0.0, down, allparts, 2);
 #if 0
@@ -289,7 +291,7 @@ void gui_spectrum_draw_display()
 
     // Гарантируем, что LVGL знает точное количество точек
     lv_chart_set_point_count(chart, points_cnt);
-
+#if 0
     // Загоняем точки спектра поштучно во внутреннюю безопасную память виджета.
     // Это атомарно защищает ядро отрисовщика от изменений массива во время рендеринга.
     for(uint32_t i = 0; i < points_cnt; i++) {
@@ -299,7 +301,7 @@ void gui_spectrum_draw_display()
             lv_chart_set_value_by_id(chart, peak_ser, i, (int32_t)data_set_peak[i]);
         }
     }
-
+#endif
     // Принудительно заставляем график обновиться на экране
     lv_chart_refresh(chart);
 
@@ -423,7 +425,9 @@ static void draw_event_cb(lv_event_t* e)
             rect_area.x2 = (int32_t)draw_line_dsc->p2.x - 1;
             rect_area.y1 = LV_MIN(draw_line_dsc->p1.y, draw_line_dsc->p2.y);
             rect_area.y2 = (int32_t)coords.y2;
-            lv_draw_rect(base_dsc->layer, &rect_dsc, &rect_area);
+            if (rect_area.x2 >= rect_area.x1 && rect_area.y2 >= rect_area.y1) {
+                lv_draw_rect(base_dsc->layer, &rect_dsc, &rect_area);
+            }
         }
     }
     if (base_dsc->part == LV_PART_CURSOR && lv_draw_task_get_type(draw_task) == LV_DRAW_TASK_TYPE_LINE)

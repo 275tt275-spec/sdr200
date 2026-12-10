@@ -10,12 +10,12 @@
       "component_parameters": {
         "Component_Name": [ { "value": "front_v_axi4s_vid_out_0_0", "resolve_type": "user", "usage": "all" } ],
         "C_PIXELS_PER_CLOCK": [ { "value": "1", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "C_S_AXIS_VIDEO_FORMAT": [ { "value": "2", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "C_S_AXIS_VIDEO_DATA_WIDTH": [ { "value": "8", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "C_S_AXIS_VIDEO_FORMAT": [ { "value": "6", "value_src": "user", "value_permission": "bd_and_user", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "C_S_AXIS_VIDEO_DATA_WIDTH": [ { "value": "8", "value_permission": "bd_and_user", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "C_NATIVE_COMPONENT_WIDTH": [ { "value": "8", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "C_HAS_ASYNC_CLK": [ { "value": "0", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "C_ADDR_WIDTH": [ { "value": "10", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "C_HYSTERESIS_LEVEL": [ { "value": "12", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "C_ADDR_WIDTH": [ { "value": "11", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "C_HYSTERESIS_LEVEL": [ { "value": "128", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "C_VTG_MASTER_SLAVE": [ { "value": "0", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "C_SYNC_LOCK_THRESHOLD": [ { "value": "4", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "C_INCLUDE_PIXEL_REPEAT": [ { "value": "0", "resolve_type": "user", "format": "long", "usage": "all" } ],
@@ -26,15 +26,15 @@
       "model_parameters": {
         "C_FAMILY": [ { "value": "zynq", "resolve_type": "generated", "usage": "all" } ],
         "C_PIXELS_PER_CLOCK": [ { "value": "1", "resolve_type": "generated", "format": "long", "usage": "all" } ],
-        "C_COMPONENTS_PER_PIXEL": [ { "value": "3", "resolve_type": "generated", "format": "long", "usage": "all" } ],
+        "C_COMPONENTS_PER_PIXEL": [ { "value": "4", "resolve_type": "generated", "format": "long", "usage": "all" } ],
         "C_S_AXIS_COMPONENT_WIDTH": [ { "value": "8", "resolve_type": "generated", "format": "long", "usage": "all" } ],
         "C_NATIVE_COMPONENT_WIDTH": [ { "value": "8", "resolve_type": "generated", "format": "long", "usage": "all" } ],
-        "C_NATIVE_DATA_WIDTH": [ { "value": "24", "resolve_type": "generated", "format": "long", "usage": "all" } ],
-        "C_S_AXIS_TDATA_WIDTH": [ { "value": "24", "resolve_type": "generated", "format": "long", "usage": "all" } ],
+        "C_NATIVE_DATA_WIDTH": [ { "value": "32", "resolve_type": "generated", "format": "long", "usage": "all" } ],
+        "C_S_AXIS_TDATA_WIDTH": [ { "value": "32", "resolve_type": "generated", "format": "long", "usage": "all" } ],
         "C_HAS_ASYNC_CLK": [ { "value": "0", "resolve_type": "generated", "format": "long", "usage": "all" } ],
-        "C_ADDR_WIDTH": [ { "value": "10", "resolve_type": "generated", "format": "long", "usage": "all" } ],
+        "C_ADDR_WIDTH": [ { "value": "11", "resolve_type": "generated", "format": "long", "usage": "all" } ],
         "C_VTG_MASTER_SLAVE": [ { "value": "0", "resolve_type": "generated", "format": "long", "usage": "all" } ],
-        "C_HYSTERESIS_LEVEL": [ { "value": "12", "resolve_type": "generated", "format": "long", "usage": "all" } ],
+        "C_HYSTERESIS_LEVEL": [ { "value": "128", "resolve_type": "generated", "format": "long", "usage": "all" } ],
         "C_SYNC_LOCK_THRESHOLD": [ { "value": "4", "resolve_type": "generated", "format": "long", "usage": "all" } ],
         "C_INCLUDE_PIXEL_REPEAT": [ { "value": "0", "resolve_type": "generated", "format": "long", "usage": "all" } ],
         "C_INCLUDE_PIXEL_REMAP_420": [ { "value": "0", "resolve_type": "generated", "format": "long", "usage": "all" } ],
@@ -61,7 +61,7 @@
         "OUTPUTDIR": [ { "value": "../../../../../../front.gen/sources_1/bd/front/ip/front_v_axi4s_vid_out_0_0" } ],
         "SELECTEDSIMMODEL": [ { "value": "" } ],
         "SHAREDDIR": [ { "value": "../../ipshared" } ],
-        "SWVERSION": [ { "value": "2023.2" } ],
+        "SWVERSION": [ { "value": "2023.2.2" } ],
         "SYNTHESISFLOW": [ { "value": "OUT_OF_CONTEXT" } ]
       }
     },
@@ -70,7 +70,7 @@
         "aclk": [ { "direction": "in" } ],
         "aclken": [ { "direction": "in", "driver_value": "1" } ],
         "aresetn": [ { "direction": "in", "driver_value": "1" } ],
-        "s_axis_video_tdata": [ { "direction": "in", "size_left": "23", "size_right": "0" } ],
+        "s_axis_video_tdata": [ { "direction": "in", "size_left": "31", "size_right": "0" } ],
         "s_axis_video_tvalid": [ { "direction": "in" } ],
         "s_axis_video_tready": [ { "direction": "out" } ],
         "s_axis_video_tuser": [ { "direction": "in" } ],
@@ -83,7 +83,7 @@
         "vid_vblank": [ { "direction": "out" } ],
         "vid_hblank": [ { "direction": "out" } ],
         "vid_field_id": [ { "direction": "out" } ],
-        "vid_data": [ { "direction": "out", "size_left": "23", "size_right": "0" } ],
+        "vid_data": [ { "direction": "out", "size_left": "31", "size_right": "0" } ],
         "vtg_vsync": [ { "direction": "in" } ],
         "vtg_hsync": [ { "direction": "in" } ],
         "vtg_vblank": [ { "direction": "in" } ],
@@ -94,7 +94,7 @@
         "locked": [ { "direction": "out" } ],
         "overflow": [ { "direction": "out" } ],
         "underflow": [ { "direction": "out" } ],
-        "fifo_read_level": [ { "direction": "out", "size_left": "10", "size_right": "0" } ],
+        "fifo_read_level": [ { "direction": "out", "size_left": "11", "size_right": "0" } ],
         "status": [ { "direction": "out", "size_left": "31", "size_right": "0" } ],
         "sof_state_out": [ { "direction": "out" } ]
       },
@@ -104,18 +104,18 @@
           "abstraction_type": "xilinx.com:interface:axis_rtl:1.0",
           "mode": "slave",
           "parameters": {
-            "TDATA_NUM_BYTES": [ { "value": "1", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
-            "TDEST_WIDTH": [ { "value": "0", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
-            "TID_WIDTH": [ { "value": "0", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
-            "TUSER_WIDTH": [ { "value": "0", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
-            "HAS_TREADY": [ { "value": "1", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
-            "HAS_TSTRB": [ { "value": "0", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
-            "HAS_TKEEP": [ { "value": "0", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
-            "HAS_TLAST": [ { "value": "0", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
-            "FREQ_HZ": [ { "value": "100000000", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
-            "PHASE": [ { "value": "0.0", "resolve_type": "generated", "format": "float", "is_ips_inferred": true, "is_static_object": false } ],
-            "CLK_DOMAIN": [ { "value": "", "resolve_type": "generated", "is_ips_inferred": true, "is_static_object": false } ],
-            "LAYERED_METADATA": [ { "value": "undef", "resolve_type": "generated", "is_ips_inferred": true, "is_static_object": false } ],
+            "TDATA_NUM_BYTES": [ { "value": "4", "value_src": "auto", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
+            "TDEST_WIDTH": [ { "value": "0", "value_src": "constant", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
+            "TID_WIDTH": [ { "value": "0", "value_src": "constant", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
+            "TUSER_WIDTH": [ { "value": "1", "value_src": "constant", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
+            "HAS_TREADY": [ { "value": "1", "value_src": "constant", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
+            "HAS_TSTRB": [ { "value": "0", "value_src": "constant", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
+            "HAS_TKEEP": [ { "value": "0", "value_src": "constant", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
+            "HAS_TLAST": [ { "value": "1", "value_src": "constant", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
+            "FREQ_HZ": [ { "value": "51200000", "value_src": "ip_propagated", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
+            "PHASE": [ { "value": "0.0", "value_src": "ip_propagated", "value_permission": "bd", "resolve_type": "generated", "format": "float", "is_ips_inferred": true, "is_static_object": false } ],
+            "CLK_DOMAIN": [ { "value": "/clk_wiz_0_clk_out1", "value_src": "ip_propagated", "value_permission": "bd", "resolve_type": "generated", "is_ips_inferred": true, "is_static_object": false } ],
+            "LAYERED_METADATA": [ { "value": "undef", "value_permission": "bd", "resolve_type": "generated", "is_ips_inferred": true, "is_static_object": false } ],
             "INSERT_VIP": [ { "value": "0", "resolve_type": "user", "format": "long", "usage": "simulation.rtl", "is_ips_inferred": true, "is_static_object": false } ]
           },
           "port_maps": {
@@ -144,13 +144,13 @@
           "abstraction_type": "xilinx.com:signal:clock_rtl:1.0",
           "mode": "slave",
           "parameters": {
-            "ASSOCIATED_BUSIF": [ { "value": "video_in", "value_src": "constant", "usage": "all" } ],
-            "FREQ_HZ": [ { "value": "74250000", "resolve_type": "user", "format": "long", "usage": "all" } ],
-            "FREQ_TOLERANCE_HZ": [ { "value": "0", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
-            "PHASE": [ { "value": "0.0", "resolve_type": "generated", "format": "float", "is_ips_inferred": true, "is_static_object": false } ],
-            "CLK_DOMAIN": [ { "value": "", "resolve_type": "generated", "is_ips_inferred": true, "is_static_object": false } ],
-            "ASSOCIATED_PORT": [ { "value": "", "resolve_type": "generated", "is_ips_inferred": true, "is_static_object": false } ],
-            "ASSOCIATED_RESET": [ { "value": "", "resolve_type": "generated", "is_ips_inferred": true, "is_static_object": false } ],
+            "ASSOCIATED_BUSIF": [ { "value": "video_in", "value_src": "constant", "value_permission": "bd", "usage": "all" } ],
+            "FREQ_HZ": [ { "value": "51200000", "value_src": "ip_propagated", "value_permission": "bd", "resolve_type": "user", "format": "long", "usage": "all" } ],
+            "FREQ_TOLERANCE_HZ": [ { "value": "0", "value_permission": "bd", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
+            "PHASE": [ { "value": "0.0", "value_src": "ip_propagated", "value_permission": "bd", "resolve_type": "generated", "format": "float", "is_ips_inferred": true, "is_static_object": false } ],
+            "CLK_DOMAIN": [ { "value": "/clk_wiz_0_clk_out1", "value_src": "ip_propagated", "value_permission": "bd", "resolve_type": "generated", "is_ips_inferred": true, "is_static_object": false } ],
+            "ASSOCIATED_PORT": [ { "value": "", "value_permission": "bd", "resolve_type": "generated", "is_ips_inferred": true, "is_static_object": false } ],
+            "ASSOCIATED_RESET": [ { "value": "", "value_permission": "bd", "resolve_type": "generated", "is_ips_inferred": true, "is_static_object": false } ],
             "INSERT_VIP": [ { "value": "0", "resolve_type": "user", "format": "long", "usage": "simulation.rtl", "is_ips_inferred": true, "is_static_object": false } ]
           },
           "port_maps": {
@@ -162,7 +162,7 @@
           "abstraction_type": "xilinx.com:signal:reset_rtl:1.0",
           "mode": "slave",
           "parameters": {
-            "POLARITY": [ { "value": "ACTIVE_LOW", "value_src": "constant", "usage": "all" } ],
+            "POLARITY": [ { "value": "ACTIVE_LOW", "value_src": "constant", "value_permission": "bd", "usage": "all" } ],
             "INSERT_VIP": [ { "value": "0", "resolve_type": "user", "format": "long", "usage": "simulation.rtl", "is_ips_inferred": true, "is_static_object": false } ]
           },
           "port_maps": {
@@ -174,7 +174,7 @@
           "abstraction_type": "xilinx.com:signal:clockenable_rtl:1.0",
           "mode": "slave",
           "parameters": {
-            "POLARITY": [ { "value": "ACTIVE_HIGH", "value_src": "constant", "usage": "all" } ]
+            "POLARITY": [ { "value": "ACTIVE_HIGH", "value_src": "constant", "value_permission": "bd", "usage": "all" } ]
           },
           "port_maps": {
             "CE": [ { "physical_name": "vid_io_out_ce" } ]
@@ -185,7 +185,7 @@
           "abstraction_type": "xilinx.com:signal:clockenable_rtl:1.0",
           "mode": "slave",
           "parameters": {
-            "POLARITY": [ { "value": "ACTIVE_HIGH", "value_src": "constant", "usage": "all" } ]
+            "POLARITY": [ { "value": "ACTIVE_HIGH", "value_src": "constant", "value_permission": "bd", "usage": "all" } ]
           },
           "port_maps": {
             "CE": [ { "physical_name": "aclken" } ]

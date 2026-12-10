@@ -111,3 +111,100 @@ bsp reload
 platform config -updatehw {D:/projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
 platform clean
 platform generate
+platform active {front_ps}
+platform config -updatehw {E:/Projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform clean
+domain active {freertos10_xilinx_domain}
+bsp reload
+bsp reload
+platform clean
+platform config -updatehw {E:/Projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform clean
+domain remove standalone_ps7_cortexa9_0
+platform generate -domains 
+bsp reload
+platform write
+platform generate
+bsp reload
+bsp reload
+platform generate -domains 
+platform clean
+platform generate
+bsp reload
+bsp config stdout "ps7_coresight_comp_0"
+bsp write
+bsp reload
+catch {bsp regenerate}
+bsp config stdout "none"
+bsp write
+bsp reload
+catch {bsp regenerate}
+platform config -updatehw {E:/Projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform clean
+platform generate
+platform config -updatehw {E:/Projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform clean
+platform generate
+bsp reload
+bsp reload
+domain active {zynq_fsbl}
+bsp reload
+bsp reload
+platform clean
+platform generate
+bsp reload
+platform active {front_ps}
+bsp reload
+bsp config stdout "ps7_coresight_comp_0"
+bsp write
+bsp reload
+catch {bsp regenerate}
+platform clean
+bsp reload
+bsp config total_heap_size "1048576"
+bsp write
+bsp reload
+catch {bsp regenerate}
+platform clean
+platform generate
+bsp reload
+bsp config generate_runtime_stats "1"
+bsp write
+bsp reload
+catch {bsp regenerate}
+platform clean
+platform generate
+bsp reload
+bsp config generate_runtime_stats "0"
+bsp write
+bsp reload
+catch {bsp regenerate}
+platform clean
+platform generate
+platform config -updatehw {E:/Projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform clean
+platform generate
+bsp reload
+bsp write
+platform clean
+platform generate
+platform active {front_ps}
+bsp reload
+bsp config generate_runtime_stats "1"
+bsp write
+bsp reload
+catch {bsp regenerate}
+platform clean
+platform generate
+platform clean
+platform generate
+bsp reload
+bsp config generate_runtime_stats "0"
+bsp config use_idle_hook "true"
+bsp write
+bsp reload
+catch {bsp regenerate}
+platform clean
+platform generate
+bsp reload
+bsp reload

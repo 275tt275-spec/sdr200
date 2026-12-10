@@ -20,6 +20,8 @@ static int32_t height;//, _y;
 
 static lv_color_t heatmap(float val, float min, float max);
 
+static lv_draw_buf_t* wf_draw_buf = NULL;
+
 void gui_wf_Init(lv_obj_t* parent,
     lv_coord_t x,
     lv_coord_t y,
@@ -33,137 +35,66 @@ void gui_wf_Init(lv_obj_t* parent,
     obj_parent = parent;
     excludeMargin = margin;
     waterfallflow = flow;
-    max = 50.0;
-    min = 0.0;
+    max = 50.0f;
+    min = 0.0f;
     factor = 0.0f;
     width = w;
     height = h;
 
+    configASSERT(w > 0 && h > 1);
+
     lv_obj_set_style_pad_hor(obj_parent, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_ver(obj_parent, 0, LV_PART_MAIN);
 
-#if 0
-    canvas_buffer = (uint8_t*)lv_malloc(LV_CANVAS_BUF_SIZE(w, h, LV_COLOR_FORMAT_RGB565, LV_DRAW_BUF_STRIDE_ALIGN));
-#else
-    canvas_buffer = (uint8_t*)pvPortMalloc(LV_CANVAS_BUF_SIZE(w, h, LV_COLOR_FORMAT_RGB565, LV_DRAW_BUF_STRIDE_ALIGN));
-#endif
+    // Используем штатный выровненный буфер LVGL 9 (исключает проблемы с stride и выравниванием)
+    wf_draw_buf = lv_draw_buf_create(w, h, LV_COLOR_FORMAT_XRGB8888, LV_STRIDE_AUTO);
+    configASSERT(wf_draw_buf != NULL);
+
     canvas = lv_canvas_create(obj_parent);
-    lv_canvas_set_buffer(canvas, canvas_buffer, w, h, LV_COLOR_FORMAT_RGB565);
+    lv_canvas_set_draw_buf(canvas, wf_draw_buf);
     lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_COVER);
     lv_obj_set_pos(canvas, x, y);
-#if 0
-    temp_buffer = (uint8_t*)lv_malloc(LV_CANVAS_BUF_SIZE(width, height - 1, LV_COLOR_FORMAT_RGB565, LV_DRAW_BUF_STRIDE_ALIGN));
-#else
-    temp_buffer = (uint8_t*)pvPortMalloc(LV_CANVAS_BUF_SIZE(width, height - 1, LV_COLOR_FORMAT_RGB565, LV_DRAW_BUF_STRIDE_ALIGN));
-#endif
+
     NumberOfBins = w - 2 * excludeMargin;
-    //    SetPartial(p, resampleRate);
-}
-
-void gui_wf_Process(const uint16_t* input)
-{
-
 }
 
 void gui_wf_Draw(float waterfallfloor)
 {
-    lv_draw_buf_t* buf_ptr = lv_canvas_get_draw_buf(canvas);
-    uint32_t line_width = buf_ptr->header.w;
-    uint32_t dest_stride = buf_ptr->header.stride;
-    uint32_t src_stride = buf_ptr->header.stride;
-    uint32_t line_bytes = (line_width * lv_color_format_get_bpp((lv_color_format_t)buf_ptr->header.cf) + 7) >> 3;
+    if (canvas == NULL || wf_draw_buf == NULL) return;
 
-    int32_t start_y, end_y;
+    uint32_t stride = wf_draw_buf->header.stride;
+    uint32_t h      = wf_draw_buf->header.h;
+    uint8_t* base   = wf_draw_buf->data;
+
     static int z = 1;
 
-    if (waterfallflow == up)
-    {
-        start_y = 1;
-        end_y = buf_ptr->header.h - 1;
-        uint8_t* src_bufc = (uint8_t*)lv_draw_buf_goto_xy(buf_ptr, 0, 0);
-        uint8_t* dest_bufc = temp_buffer;
-
-        for (; start_y < end_y; start_y++)
-        {
-            lv_memcpy(dest_bufc, src_bufc, line_bytes);
-            dest_bufc += dest_stride;
-            src_bufc += src_stride;
-        }
-
-        src_bufc = temp_buffer;
-        dest_bufc = (uint8_t*)lv_draw_buf_goto_xy(buf_ptr, 0, 1);
-        start_y = 0;
-        end_y = buf_ptr->header.h - 1;
-
-        for (; start_y < end_y; start_y++)
-        {
-            lv_memcpy(dest_bufc, src_bufc, line_bytes);
-            dest_bufc += dest_stride;
-            src_bufc += src_stride;
+    if (h > 1) {
+        if (waterfallflow == up) {
+            memmove(base, base + stride, (h - 1) * stride);
+        } else {
+            memmove(base + stride, base, (h - 1) * stride);
         }
     }
-    else
-    {
-        start_y = 0;
-        end_y = buf_ptr->header.h - 1;
-        uint8_t* src_bufc = (uint8_t*)lv_draw_buf_goto_xy(buf_ptr, 0, 0);
-        uint8_t* dest_bufc = temp_buffer;
 
-        for (; start_y < end_y; start_y++)
-        {
-            lv_memcpy(dest_bufc, src_bufc, line_bytes);
-            dest_bufc += dest_stride;
-            src_bufc += src_stride;
-        }
+    uint32_t target_y = (waterfallflow == up) ? (h - 1) : 0;
+    uint32_t* row_ptr = (uint32_t*)(base + target_y * stride); // Исправлено: uint32_t*!
 
-        src_bufc = temp_buffer;
-        dest_bufc = (uint8_t*)lv_draw_buf_goto_xy(buf_ptr, 0, 1);
-        start_y = 1;
-        end_y = buf_ptr->header.h - 1;
-
-        for (; start_y < end_y; start_y++)
-        {
-            lv_memcpy(dest_bufc, src_bufc, line_bytes);
-            dest_bufc += dest_stride;
-            src_bufc += src_stride;
-        }
-    }
-#if 0
-    std::vector<float> frequencySpectrum;
-    if (partialSpectrum == allparts || partialSpectrum == regionpart)
-        frequencySpectrum = fft->GetLineatSquaredBins();
-    else
-        frequencySpectrum = fft->GetSquaredBins();
-#endif
-    int zz = 0;
     for (lv_coord_t i = excludeMargin; i < width - excludeMargin; i++)
     {
-        switch (partialSpectrum)
-        {
-        case upperpart:
-            zz = (width / 2) + i - excludeMargin;
-            break;
-        case allparts:
-        case lowerpart:
-            zz = i - excludeMargin;
-            break;
-        case regionpart:
-            zz = i - excludeMargin;
-            break;
-        }
-#if 0
-        lv_color_t c = Wf_heatmap(waterfallfloor + 20.0 * log10(frequencySpectrum.at(zz)), min, max);
-#else
-
-        lv_color_t c = heatmap(waterfallfloor + 20.0 * log10(z), min, max);
+        lv_color_t c = heatmap(waterfallfloor + 20.0f * log10f((float)z), min, max);
         if (++z > 205)
             z = 1;
-#endif
-        if (waterfallflow == up)
-            lv_canvas_set_px(canvas, i, height - 1, c, LV_OPA_COVER);
-        else
-            lv_canvas_set_px(canvas, i, 0, c, LV_OPA_COVER);
+
+        row_ptr[i] = lv_color_to_u32(c);
     }
+
+    lv_obj_invalidate(canvas);
+}
+
+
+void gui_wf_Process(const uint16_t* input)
+{
+
 }
 
 void gui_wf_SetMode(int mode)

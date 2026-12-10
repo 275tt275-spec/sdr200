@@ -68,6 +68,7 @@ double ifrate = 0.256e6;
 uint32_t freq = 14074000;
 extern uint32_t *lv_buf_1;
 extern uint32_t *lv_buf_2;
+extern XScuGic 	xInterruptController;
 
 static uint32_t my_tick_get_ms(void) {
     // portTICK_PERIOD_MS ïðè 100 Ãö ðàâåí 10.
@@ -81,21 +82,27 @@ static void process_gui_msg_q( lv_timer_t *timer ) {
 
 void gui_thread(void *p)
 {
+	if (vdma_init_with_irq(&xInterruptController, lv_buf_1) != XST_SUCCESS) {
+	        vTaskDelete(NULL); // Áåçîïàñíîå óäàëåíèå çàäà÷è âìåñòî return!
+	    }
+
+#if 0
 	// Initialise VGA Hardware
 	struct vga_prams* params = set_vga_prams( VGA_1024X600_60HZ );
 	vga_start_interrupt();
-
+#endif
 	/* initialize LVGL framework */
 	lv_init();
 	// !!! ÐÅÃÈÑÒÐÈÐÓÅÌ ÊÎÐÐÅÊÒÍÎÅ ÂÐÅÌß !!!
 	lv_tick_set_cb(my_tick_get_ms);
 
-	display = lv_display_create(params->h_px, params->v_ln);
+	display = lv_display_create(SCREEN_WIDTH, SCREEN_HEIGHT);
 	lv_display_set_buffers(display, (void*)lv_buf_1, (void*)lv_buf_2,
 	            LV_HOR_RES_MAX * LV_VER_RES_MAX * sizeof(uint32_t),
 	            LV_DISPLAY_RENDER_MODE_DIRECT);
 
-	lv_display_set_flush_cb(display, vga_disp_flush);
+	lv_display_set_color_format(display, LV_COLOR_FORMAT_XRGB8888);
+	lv_display_set_flush_cb(display, vdma_lvgl_flush_cb);
 
 	gui_start(display);
 	lv_timer_create((lv_timer_cb_t)process_gui_msg_q, 20, NULL);	// Check for GUI thread messages every 20ms
@@ -151,7 +158,9 @@ void gui_start(lv_display_t* display)
     lv_obj_set_style_bg_color(gui_dev.main_screen, lv_color_black(), 0);
 
     button_group = lv_group_create();
-    lv_indev_set_group(encoder_indev_t, button_group);
+    if (encoder_indev_t != NULL) {
+        lv_indev_set_group(encoder_indev_t, button_group);
+    }
 
     lv_theme_t* th;
     if (gui_dev.screenWidth > 1440)
