@@ -13,19 +13,15 @@
 
 #include "FreeRTOS.h"
 #include "task.h"
+#include "semphr.h"
 #include "vga.h"
 #include "lvgl.h"
 
 #include "gui_vfo.h"
 #include "gui_left_bar.h"
-#include "gui_spectrum.h"
-#include "gui_waterfall.h"
 #include "gui_meter.h"
-
-/* Pointers to configuration data and shared memory */
-// extern config_datp_t		conf_p;
-// extern shared_memp_t 		shmem_p;
-// extern cpu0_globals_t		*cpu0_globals;
+#include "fft_dma.h"
+#include "uart_link.h"
 
 #define VFO_HEIGHT  (gui_dev.screenHeight / 5)
 #define VFO_X  112
@@ -41,7 +37,7 @@ const lv_font_t* font_large = &lv_font_montserrat_48;
 const lv_font_t* font_normal = &lv_font_montserrat_20;
 
 static lv_obj_t* ltr_freqH = NULL;
-static char strFreq[16];
+static char strFreq[32];
 
 s_gui gui_dev;
 static lv_display_t* 		display;
@@ -60,72 +56,211 @@ int screenfontthresshold_1 = 800;
 const int buttonHeight = 100;
 lv_obj_t* tab[8];
 lv_obj_t* tab_buttons;
+static lv_style_t background_style;
 
 char str_band[] = "80M";
 char str_mode[] = "USB";
-double ifrate = 0.256e6;
+static uint8_t wf_floor = 5U;
+static gui_telemetry_t tele;
 
 uint32_t freq = 14074000;
 extern uint32_t *lv_buf_1;
 extern uint32_t *lv_buf_2;
 extern XScuGic 	xInterruptController;
+extern TaskHandle_t	xLvglHandle;
+extern TaskHandle_t	xGuiHandle;
+extern TaskHandle_t	xFFTHandle;
+static SemaphoreHandle_t s_lvgl_mutex = NULL;
+extern void panadapter_init(lv_obj_t *parent, int32_t x, int32_t y,
+                     int32_t w, int32_t spec_h, int32_t wf_h);
+extern void panadapter_update(const uint8_t *bins_db, uint32_t count, uint8_t wf_floor_db);
 
-static uint32_t my_tick_get_ms(void) {
-    // portTICK_PERIOD_MS при 100 Гц равен 10.
-    // Функция вернет точное время в мс с шагом в 10 мс без накопления системной ошибки.
-    return xTaskGetTickCount() * portTICK_PERIOD_MS;
+static uint8_t bins_db[1024];
+
+#include <stdint.h>
+#include "xil_printf.h"
+#include "vga.h"
+
+void fb_canary_init(void)
+{
+    for (uint32_t i = 0; i < FB_GUARD_WORDS; i++) {
+        s_fb.head[i] = FB_CANARY;
+        s_fb.mid[i]  = FB_CANARY;
+        s_fb.tail[i] = FB_CANARY;
+    }
+}
+
+void fb_canary_check(const char *tag)
+{
+    for (uint32_t i = 0; i < FB_GUARD_WORDS; i++) {
+        if (s_fb.head[i] != FB_CANARY ||
+            s_fb.mid[i]  != FB_CANARY ||
+            s_fb.tail[i] != FB_CANARY) {
+            xil_printf("[MEM FAIL] %s: canary broken at %lu (H=%08lx M=%08lx T=%08lx)\r\n",
+                       tag,
+                       (unsigned long)i,
+                       (unsigned long)s_fb.head[i],
+                       (unsigned long)s_fb.mid[i],
+                       (unsigned long)s_fb.tail[i]);
+            configASSERT(0);
+        }
+    }
+}
+
+#include "xil_cache.h"
+
+static uint32_t mem_pattern(uint32_t idx, uint32_t seed)
+{
+    return (idx * 2654435761U) ^ seed;
+}
+
+int fb_mem_selftest(uint32_t *buf, uint32_t words, const char *name)
+{
+    const uint32_t bytes = words * (uint32_t)sizeof(uint32_t);
+    const uint32_t seeds[2] = { 0x13579BDFU, 0xECA86420U };
+
+    for (uint32_t s = 0; s < 2U; s++) {
+        for (uint32_t i = 0; i < words; i++) {
+            buf[i] = mem_pattern(i, seeds[s]);
+        }
+
+        Xil_DCacheFlushRange((UINTPTR)buf, bytes);
+        Xil_DCacheInvalidateRange((UINTPTR)buf, bytes);
+
+        for (uint32_t i = 0; i < words; i++) {
+            uint32_t got = buf[i];
+            uint32_t exp = mem_pattern(i, seeds[s]);
+            if (got != exp) {
+                xil_printf("[MEM FAIL] %s @ %p + 0x%lx: got=%08lx exp=%08lx\r\n",
+                           name,
+                           (void *)buf,
+                           (unsigned long)(i * 4U),
+                           (unsigned long)got,
+                           (unsigned long)exp);
+                return -1;
+            }
+        }
+    }
+
+    xil_printf("[MEM OK] %s @ %p (%lu bytes)\r\n",
+               name, (void *)buf, (unsigned long)bytes);
+    return 0;
+}
+
+static void log_lvgl_mem(const char *tag)
+{
+    lv_mem_monitor_t mon;
+    lv_mem_monitor(&mon);
+
+    xil_printf("[LVGL %s] free=%lu/%lu max_blk=%lu frag=%u%%\r\n",
+               tag,
+               (unsigned long)mon.free_size,
+               (unsigned long)mon.total_size,
+               (unsigned long)mon.max_used,
+               (unsigned)mon.frag_pct);
+}
+
+
+static void fill_test_bins(uint8_t *buf, uint32_t count, uint32_t phase)
+{
+    for (uint32_t i = 0; i < count; i++) {
+        uint8_t v = (uint8_t)(15U + ((i * 7U + phase * 3U) & 0x0FU)); /* пол 15..30 */
+
+        int32_t dist = (int32_t)i - (int32_t)(count / 2U);
+        if (dist < 0) {
+            dist = -dist;
+        }
+        if (dist < 40) {
+            v = (uint8_t)(v + (uint32_t)(40 - dist) * 3U / 2U); /* пик в центре */
+        }
+
+        buf[i] = (v > 100U) ? 100U : v;
+    }
+}
+
+static uint32_t freertos_tick_get_cb(void)
+{
+    return (uint32_t)((uint64_t)xTaskGetTickCount() * portTICK_PERIOD_MS);
 }
 
 static void process_gui_msg_q( lv_timer_t *timer ) {
 
 }
 
-void gui_thread(void *p)
+void lvgl_task(void *pvParameters)
 {
+	vPortTaskUsesFPU();
+	uint32_t time_till_next;
+
+	fb_canary_init();
+	configASSERT(fb_mem_selftest(lv_buf_1, FB_PIXELS, "lv_buf_1") == 0);
+	configASSERT(fb_mem_selftest(lv_buf_2, FB_PIXELS, "lv_buf_2") == 0);
+	fb_canary_check("after_selftest");
+
 	if (vdma_init_with_irq(&xInterruptController, lv_buf_1) != XST_SUCCESS) {
 	        vTaskDelete(NULL); // Безопасное удаление задачи вместо return!
 	    }
 
-#if 0
-	// Initialise VGA Hardware
-	struct vga_prams* params = set_vga_prams( VGA_1024X600_60HZ );
-	vga_start_interrupt();
-#endif
+    s_lvgl_mutex = xSemaphoreCreateMutex();
+    configASSERT(s_lvgl_mutex != NULL);
+
 	/* initialize LVGL framework */
 	lv_init();
+
 	// !!! РЕГИСТРИРУЕМ КОРРЕКТНОЕ ВРЕМЯ !!!
-	lv_tick_set_cb(my_tick_get_ms);
+	lv_tick_set_cb(freertos_tick_get_cb);
 
 	display = lv_display_create(SCREEN_WIDTH, SCREEN_HEIGHT);
-	lv_display_set_buffers(display, (void*)lv_buf_1, (void*)lv_buf_2,
-	            LV_HOR_RES_MAX * LV_VER_RES_MAX * sizeof(uint32_t),
-	            LV_DISPLAY_RENDER_MODE_DIRECT);
-
 	lv_display_set_color_format(display, LV_COLOR_FORMAT_XRGB8888);
+	lv_display_set_buffers(
+	    display,
+	    (void *)lv_buf_1,
+	    (void *)lv_buf_2,
+	    (uint32_t)SCREEN_WIDTH * SCREEN_HEIGHT * sizeof(uint32_t),
+	    LV_DISPLAY_RENDER_MODE_DIRECT
+	);
 	lv_display_set_flush_cb(display, vdma_lvgl_flush_cb);
 
-	gui_start(display);
 	lv_timer_create((lv_timer_cb_t)process_gui_msg_q, 20, NULL);	// Check for GUI thread messages every 20ms
 
+	gui_start(display);
+    if (xGuiHandle != NULL) {
+        xTaskNotifyGive(xGuiHandle);
+    }
+
+    log_lvgl_mem("after_gui_start");
+    fb_canary_check("after_gui_start");
+
 	while(1) {
-		lv_timer_handler(); // Используем имя v9 API вместо старого lv_task_handler
+        xSemaphoreTake(s_lvgl_mutex, portMAX_DELAY);
+        time_till_next = lv_timer_handler();
 
-        // Так как configTICK_RATE_HZ = 100, задержка на 1 тик составит ровно 10 мс
-		vTaskDelay(1);
 
-        // Инкремент lv_tick_inc(10) УДАЛЕН. LVGL теперь сам берет время из my_tick_get_ms
+        if (time_till_next > 30) {
+            time_till_next = 30;
+        }
 
-		static uint32_t rssi_counter = 0;
-	    if(++rssi_counter >= 20)
-	    {
-	        rssi_counter = 0;
-	        int randomNum = rand() % 100;
-	        gui_set_rssi((float)randomNum - 100);
-	        gui_set_vfo(0, freq++);
-	        gui_tick();
-	    }
+        TickType_t delay_ticks = pdMS_TO_TICKS(time_till_next);
+        if (delay_ticks < 1) {
+            delay_ticks = 1; /* при 100 Гц минимум = 10 мс */
+        }
+
+        if (uart_link_get_gui(&tele)) {
+            gui_set_vfo(0, tele.vfo_hz);
+            gui_set_rssi((float)tele.rssi_db10 * 0.1f);
+            wf_floor = tele.wf_floor_db;
+        }
+        if (fft_dma_fetch(bins_db)) {
+            panadapter_update(bins_db, FFT_BINS_COUNT, wf_floor);
+        }
+
+        xSemaphoreGive(s_lvgl_mutex);
+
+//       fb_canary_check("loop");
+        vTaskDelay(delay_ticks);
 	}
 }
+
 
 void gui_start(lv_display_t* display)
 {
@@ -151,12 +286,12 @@ void gui_start(lv_display_t* display)
 #endif
     tabHeight = gui_dev.screenHeight - topHeight - tunerHeight - barHeight;
 
-    lv_obj_clean(gui_dev.main_screen);
+//    lv_obj_clean(gui_dev.main_screen);
     lv_obj_remove_style_all(gui_dev.main_screen);
     lv_obj_set_style_bg_opa(gui_dev.main_screen, LV_OPA_COVER, 0);
     lv_obj_set_style_text_color(gui_dev.main_screen, lv_color_white(), 0);
     lv_obj_set_style_bg_color(gui_dev.main_screen, lv_color_black(), 0);
-
+#if 1
     button_group = lv_group_create();
     if (encoder_indev_t != NULL) {
         lv_indev_set_group(encoder_indev_t, button_group);
@@ -179,9 +314,8 @@ void gui_start(lv_display_t* display)
     screenfontthresshold_2 = 1024;
     screenfontthresshold_1 = 800;
 
-    lv_disp_set_theme(NULL, th);
+    lv_display_set_theme(gui_dev.display, th);
 
-    static lv_style_t background_style;
     lv_style_init(&background_style);
     lv_style_set_radius(&background_style, 0);
     lv_style_set_bg_color(&background_style, lv_palette_main(LV_PALETTE_RED));
@@ -225,7 +359,11 @@ void gui_start(lv_display_t* display)
 
     gui_left_bar_init(gui_dev.main_screen, button_group, 0, LBAR_W, LBAR_H);
     gui_vfo_init(gui_dev.main_screen, VFO_X, VFO_Y, gui_dev.screenWidth - VFO_X, VFO_HEIGHT, NULL);
-    gui_spectrum_init(gui_dev.main_screen, SPECTRUM_X, SPECTRUM_Y, SPECTRUM_W, SPECTRUM_H, ifrate);
+#endif
+    panadapter_init(gui_dev.main_screen, SPECTRUM_X, SPECTRUM_Y,
+    		SPECTRUM_W, SPECTRUM_H, 100);
+
+//    gui_spectrum_init(gui_dev.main_screen, SPECTRUM_X, SPECTRUM_Y, SPECTRUM_W, SPECTRUM_H, ifrate);
 }
 
 static void tabview_event_cb(lv_event_t* e)
@@ -237,7 +375,11 @@ static void tabview_event_cb(lv_event_t* e)
 
 void gui_tick(void)
 {
-    gui_spectrum_draw_display();
+	static int frame = 0;
+//    gui_spectrum_draw_display();
+	/* bins_db: массив значений 0..100 (0 = низ, 100 = верх), count = число бинов */
+	fill_test_bins(bins_db, 1024, frame++);
+	panadapter_update(bins_db, 1024, 5);
 
 //    gui_spectrum_set_freq(gui_dev.vfoA);
 //    gui_vfo_set(0, gui_dev.vfoA++, 1, 0, 0, 0);
@@ -256,3 +398,5 @@ void gui_set_rssi(float value)
     gui_dev.RXArssi = value;
     gui_meter_update();
 }
+
+

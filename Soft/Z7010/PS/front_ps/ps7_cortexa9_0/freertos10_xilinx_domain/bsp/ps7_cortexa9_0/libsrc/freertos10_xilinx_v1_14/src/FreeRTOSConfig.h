@@ -78,7 +78,7 @@
 
 #define configMINIMAL_STACK_SIZE ( ( unsigned short ) 200)
 
-#define configTOTAL_HEAP_SIZE ( ( size_t ) ( 1048576 ) )
+#define configTOTAL_HEAP_SIZE ( ( size_t ) ( 4194304 ) )
 
 #define configMAX_TASK_NAME_LEN 10
 

@@ -22,7 +22,7 @@ void gui_meter_init(lv_obj_t* parent, int32_t x, int32_t y, int32_t w, int32_t h
     lv_style_set_border_width(&style_bg, 2);
     lv_style_set_pad_all(&style_bg, 6); /*To make the indicator smaller*/
     lv_style_set_radius(&style_bg, 6);
-    lv_style_set_anim_duration(&style_bg, 1000);
+//    lv_style_set_anim_duration(&style_bg, 1000);
     lv_style_init(&style_indic);
     lv_style_set_bg_opa(&style_indic, LV_OPA_COVER);
     lv_style_set_bg_color(&style_indic, lv_palette_main(LV_PALETTE_GREEN));
@@ -38,8 +38,8 @@ void gui_meter_init(lv_obj_t* parent, int32_t x, int32_t y, int32_t w, int32_t h
     lv_obj_set_pos(bar, 4, 10);
     lv_obj_set_size(bar, w - 8, 30);
  //   lv_obj_center(bar);
-    lv_bar_set_value(bar, 100, LV_ANIM_ON);
-    lv_bar_set_mode(bar, LV_BAR_MODE_RANGE);
+    lv_bar_set_value(bar, 100, LV_ANIM_OFF);
+    lv_bar_set_mode(bar, LV_BAR_MODE_NORMAL);
 
     lv_style_init(&style_label);
     lv_style_set_radius(&style_label, 0);
@@ -77,9 +77,13 @@ void gui_meter_update(void)
     // Локальный буфер с запасом. Категорически избегаем общих/глобальных str!
     char local_str[64];
 
+    if (bar == NULL || label1 == NULL || label2 == NULL) {
+        return;
+    }
+
     if (gui_dev.isTx == 0)
     {
-    	int rssi_int = lround(gui_dev.RXArssi);
+    	int rssi_int = lroundf(gui_dev.RXArssi);
 
         int barValue = 110 + rssi_int;
         if (barValue < 0) barValue = 0;
@@ -125,7 +129,7 @@ void gui_meter_update(void)
         lv_label_set_text(label1, local_str);
 
         // Убираем %.0f float для PWR
-        int pwr_int = lround(gui_dev.TXApwr);
+        int pwr_int = lroundf(gui_dev.TXApwr);
         snprintf(local_str, sizeof(local_str), "PWR: %d dBm", pwr_int);
         lv_label_set_text(label2, local_str);
     }

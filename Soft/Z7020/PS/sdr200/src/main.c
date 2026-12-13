@@ -34,6 +34,7 @@
 #include "uart_pl.h"
 #include "ext_amp.h"
 #include "../shared/shared_region.h"
+#include "front.h"
 
 #define INTC_DEVICE_ID		XPAR_SCUGIC_SINGLE_DEVICE_ID
 
@@ -53,6 +54,7 @@ static void prvMainTask( void *pvParameters );
 /* The queue used by the Tx and Rx tasks, as described at the top of this
 file. */
 static TaskHandle_t xMainTask;
+static TaskHandle_t xFrontTask;
 XIntc AxiIntcInstance;
 
 void SendToCore1(uint32_t type, uint32_t len, void* value);
@@ -97,6 +99,12 @@ int main( void )
 					NULL, 						/* The task parameter is not used, so set to NULL. */
 					tskIDLE_PRIORITY,			/* The task runs at the idle priority. */
 					&xMainTask );
+	xTaskCreate( 	front_link_task, 				/* The function that implements the task. */
+					( const char * ) "Front", 	/* Text name for the task, provided to assist debugging only. */
+					2048, 						/* The stack allocated to the task. */
+					NULL, 						/* The task parameter is not used, so set to NULL. */
+					tskIDLE_PRIORITY,			/* The task runs at the idle priority. */
+					&xFrontTask );
 
 	/* Start the tasks and timer running. */
 	vTaskStartScheduler();

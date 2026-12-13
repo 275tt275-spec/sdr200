@@ -31,9 +31,9 @@
 // Переменные синхронизации с LVGL
 static volatile uint32_t next_fb_addr = 0;
 static volatile uint8_t  swap_pending = 0;
-static lv_display_t *    lvgl_disp    = NULL;
+//static lv_display_t *    lvgl_disp    = NULL;
 static SemaphoreHandle_t vsync_sem = NULL;
-
+#if 0
 // Задаем жесткие адреса в DDR, где гарантированно нет кода программы и кучи
 #define LV_BUF_1_ADDR    (0x100000 + 200 * 1024 * 1024) // 200 МБ от старта DDR
 #define LV_BUF_2_ADDR    (0x100000 + 205 * 1024 * 1024) // 205 МБ от старта DDR
@@ -44,27 +44,18 @@ static SemaphoreHandle_t vsync_sem = NULL;
 
 uint32_t *lv_buf_1 = (uint32_t*)(LV_BUF_1_ADDR);
 uint32_t *lv_buf_2 = (uint32_t*)(LV_BUF_2_ADDR);
+#else
+#define FB_PIXELS (SCREEN_WIDTH * SCREEN_HEIGHT)
+#if 0
+/* Выравнивание 64 байта — под cache line Cortex-A9 и AXI VDMA */
+static uint32_t s_lv_buf_1[FB_PIXELS] __attribute__((aligned(64)));
+static uint32_t s_lv_buf_2[FB_PIXELS] __attribute__((aligned(64)));
+#endif
+fb_guarded_t s_fb;
 
-static void vdma_memory_disable_cache(void)
-{
-    // Отрезаем кэширование для Буфера 1 (Размечаем 3 Мегабайта построчно)
-    for (uint32_t i = 0; i < BUF_REMAP_SIZE_MB; i++) {
-        uint32_t addr = LV_BUF_1_ADDR + (i * 1024 * 1024);
-        // Флаг 0x14C02 отключает кэш L1/L2 и делает память Strongly Ordered / Shareable Device
-        Xil_SetTlbAttributes(addr, 0x14C02);
-    }
-
-    // Отрезаем кэширование для Буфера 2 (Размечаем 3 Мегабайта построчно)
-    for (uint32_t i = 0; i < BUF_REMAP_SIZE_MB; i++) {
-        uint32_t addr = LV_BUF_2_ADDR + (i * 1024 * 1024);
-        Xil_SetTlbAttributes(addr, 0x14C02);
-    }
-
-    // Принудительно очищаем и инвалидируем кэш инструкций и данных,
-    // чтобы процессор применил новую таблицу MMU прямо сейчас
-    Xil_DCacheInvalidateRange(LV_BUF_1_ADDR, BUF_REMAP_SIZE_MB * 1024 * 1024);
-    Xil_DCacheInvalidateRange(LV_BUF_2_ADDR, BUF_REMAP_SIZE_MB * 1024 * 1024);
-}
+uint32_t *lv_buf_1 = s_fb.fb1;
+uint32_t *lv_buf_2 = s_fb.fb2;
+#endif
 
 /**
  * @brief Обработчик прерывания окончания кадра (VSYNC / End of Frame)
@@ -76,7 +67,7 @@ void vdma_mm2s_irq_handler(void *CallbackRef)
     // Сбрасываем флаг прерывания записью 1 в бит 12
     if (status & VDMA_SR_FRMCNT_IRQ) {
         Xil_Out32(MM2S_DMASR, VDMA_SR_FRMCNT_IRQ);
-
+#if 1
         // Если LVGL подготовил новый кадр — переключаем буфер в момент гашения
         if (swap_pending) {
             Xil_Out32(MM2S_START_ADDR0, next_fb_addr);
@@ -89,7 +80,14 @@ void vdma_mm2s_irq_handler(void *CallbackRef)
                 portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
             }
         }
-    }
+	#else
+		Xil_Out32(MM2S_START_ADDR0, next_fb_addr);
+		if(next_fb_addr == lv_buf_1)
+			next_fb_addr = lv_buf_2;
+		else
+			next_fb_addr = lv_buf_1;
+	#endif
+	}
 }
 
 /**
@@ -97,7 +95,6 @@ void vdma_mm2s_irq_handler(void *CallbackRef)
  */
 int vdma_init_with_irq(XScuGic *IntcInstancePtr, uint32_t* initial_fb_addr)
 {
-//	vdma_memory_disable_cache();
 	vsync_sem = xSemaphoreCreateBinary();
 
     // 1. Аппаратный сброс VDMA
@@ -129,6 +126,8 @@ int vdma_init_with_irq(XScuGic *IntcInstancePtr, uint32_t* initial_fb_addr)
     // 4. Запись VSIZE запускает DMA-движок
     Xil_Out32(MM2S_VSIZE, SCREEN_HEIGHT);
 
+//    next_fb_addr = lv_buf_2;
+
     return XST_SUCCESS;
 }
 
@@ -137,48 +136,42 @@ int vdma_init_with_irq(XScuGic *IntcInstancePtr, uint32_t* initial_fb_addr)
  */
 void vdma_lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 {
-    // Если кэш для видеобуферов НЕ отключен в MMU, обязательно сбрасываем его в DDR3:
-    Xil_DCacheFlushRange((INTPTR)px_map, SCREEN_WIDTH * SCREEN_HEIGHT * BYTES_PER_PIXEL);
-
     // Если это не последний кусочек отрисовки в режиме PARTIAL, сразу отпускаем LVGL
     if (!lv_display_flush_is_last(disp)) {
         lv_display_flush_ready(disp);
         return;
     }
 
-    lvgl_disp    = disp;
+    // Если кэш для видеобуферов НЕ отключен в MMU, обязательно сбрасываем его в DDR3:
+    Xil_DCacheFlushRange((INTPTR)px_map, SCREEN_WIDTH * SCREEN_HEIGHT * BYTES_PER_PIXEL);
+    __asm__ volatile("dsb sy" ::: "memory");
+
+    /* сбросить залежавшийся семафор перед ожиданием нового VSYNC */
+    (void)xSemaphoreTake(vsync_sem, 0);
+
     next_fb_addr = (uint32_t)px_map;
+    __asm__ volatile("dmb sy" ::: "memory");
     swap_pending = 1;
-#if 1
-    // Спим на семафоре до прихода прерывания окончания кадра (макс. 50 мс)
-    xSemaphoreTake(vsync_sem, pdMS_TO_TICKS(50));
 
-    // Освобождаем буфер для следующего кадра LVGL
-    lv_display_flush_ready(disp);
-#else
-    // 2. Переключаем буфер напрямую (для проверки без IRQ)
-    Xil_Out32(MM2S_START_ADDR0, (uint32_t)px_map);
-
-    // 3. Проверяем, нет ли аппаратных ошибок в VDMA (биты 4, 5, 6 в MM2S_DMASR)
-    uint32_t sr = Xil_In32(MM2S_DMASR);
-    if (sr & 0x00000070) {
-        xil_printf("VDMA ERROR! DMASR = 0x%08X\r\n", sr);
-        Xil_Out32(MM2S_DMASR, sr & 0x00007070); // Сброс ошибок
+    if (xSemaphoreTake(vsync_sem, pdMS_TO_TICKS(50)) != pdTRUE) {
+        swap_pending = 0;
+        Xil_Out32(MM2S_START_ADDR0, (uint32_t)px_map);
     }
 
     lv_display_flush_ready(disp);
-#endif
 }
 
 void vdma_start(uint32_t fb_addr)
 {
-    Xil_Out32(MM2S_DMACR, 0x00000004);
+    Xil_Out32(MM2S_DMACR, VDMA_CR_RESET);
+    while (Xil_In32(MM2S_DMACR) & VDMA_CR_RESET) {
+    }
+
+    Xil_Out32(MM2S_DMACR, VDMA_CR_RUN | VDMA_CR_CIRCULAR);
 
     Xil_Out32(MM2S_START_ADDR0,   fb_addr);
     Xil_Out32(MM2S_FRMDLY_STRIDE, SCREEN_WIDTH * BYTES_PER_PIXEL);
     Xil_Out32(MM2S_HSIZE,         SCREEN_WIDTH * BYTES_PER_PIXEL);
-
-    // 4. Запись VSIZE запускает DMA-движок
-    Xil_Out32(MM2S_VSIZE, SCREEN_HEIGHT);
+    Xil_Out32(MM2S_VSIZE,         SCREEN_HEIGHT);
 }
 

@@ -10,7 +10,7 @@
 
     1 tab == 4 spaces!
 */
-
+#include <stdint.h>
 /* FreeRTOS includes. */
 #include "FreeRTOS.h"
 #include "task.h"
@@ -23,11 +23,16 @@
 #include "xstatus.h"
 #include "sleep.h"
 #include "vga.h"
-//#include "fft.h"
+#include "xil_cache.h"
+#include "xtime_l.h"
+#include "fft_dma.h"
+#include "uart_link.h"
 
-#define GUI_THREAD_STACKSIZE 		1024 * 64
+#define GUI_THREAD_STACKSIZE 		1024 * 32
+#define LVGL_THREAD_STACKSIZE 		1024 * 16
 #define FIFO_THREAD_STACKSIZE 		1024 * 4
-#define GUI_PRIORITY				2
+#define GUI_PRIORITY				1
+#define LVGL_PRIORITY				2
 #define FIFO_PRIORITY				tskIDLE_PRIORITY
 #define GPIO_DEVICE_ID				XPAR_XGPIOPS_0_DEVICE_ID
 
@@ -39,19 +44,18 @@
 #define VGA_RST_GPIO				(GPIO_EMIO_OFFSET + 4)
 #define VGA_LR_GPIO					(GPIO_EMIO_OFFSET + 5)
 
-extern void gui_thread(void *p);
+extern void lvgl_task(void *pvParameters);
 static void vMonitorTask(void *pvParameters);
 
 XGpioPs Gpio;
+TaskHandle_t xLvglHandle = NULL;
+TaskHandle_t xGuiHandle = NULL;
+TaskHandle_t xFFTHandle = NULL;
 
 extern uint32_t *lv_buf_1;
 extern uint32_t *lv_buf_2;
 extern struct vga_creg_map					*vga;
-
-#include <stdint.h>
-#include "xil_printf.h"
-#include "xil_cache.h"
-#include "xtime_l.h"
+extern int ddr_memtest_range(uintptr_t start_addr, uint32_t size_bytes);
 
 /**
  * @brief Заполняет видеобуфер тестовой таблицей (вертикальные цветные полосы и сетка)
@@ -105,6 +109,36 @@ void vga_fill_test_pattern(uint32_t *framebuffer_addr) {
  //   #endif
 }
 
+
+#define DDR_REGION_END  0x10000000U /* первый байт ПОСЛЕ ps7_ddr_0 */
+
+extern uint8_t _end[];
+
+void run_ddr_selftest(void)
+{
+    uintptr_t img_end = ((uintptr_t)_end + 0xFFFFFU) & ~(uintptr_t)0xFFFFFU;
+    /* Запас 4 МБ под системные стеки/кучу libc выше _end */
+    uintptr_t test_start = img_end + (4U * 1024U * 1024U);
+
+    if (test_start >= DDR_REGION_END) {
+        xil_printf("[DDR TEST] no free space: _end=0x%08lx\r\n",
+                   (unsigned long)(uintptr_t)_end);
+        return;
+    }
+
+    uint32_t test_size = (uint32_t)(DDR_REGION_END - test_start);
+    test_size &= ~63U;
+
+    xil_printf("[MAP] _end=0x%08lx test=0x%08lx..0x%08lx (%lu MB)\r\n",
+               (unsigned long)(uintptr_t)_end,
+               (unsigned long)test_start,
+               (unsigned long)(test_start + test_size - 1U),
+               (unsigned long)(test_size / (1024U * 1024U)));
+
+    (void)ddr_memtest_range(test_start, test_size);
+}
+
+
 int main( void )
 {
 	XGpioPs_Config* ConfigPtr = XGpioPs_LookupConfig(GPIO_DEVICE_ID);
@@ -134,31 +168,24 @@ int main( void )
 
 #if 0
 	vga_fill_test_pattern(lv_buf_1);
-	vdma_start(lv_buf_1);
-#else
+	vga_fill_test_pattern(lv_buf_2);
+	vdma_start((uint32_t)lv_buf_1);
+#endif
+
+#if 1
 	xTaskCreate( 	vMonitorTask,
 			( const char * ) "Monitor",
-			FIFO_THREAD_STACKSIZE,
+			2048,
 			NULL,
-			FIFO_PRIORITY,
-			NULL );
-#if 1
-	xTaskCreate( 	gui_thread, 					/* The function that implements the task. */
-					( const char * ) "GUI", 		/* Text name for the task, provided to assist debugging only. */
-					GUI_THREAD_STACKSIZE, 	/* The stack allocated to the task. */
-					NULL, 						/* The task parameter is not used, so set to NULL. */
-					GUI_PRIORITY,			/* The task runs at the idle priority. */
-					NULL );
-#endif
-#if 0
-	xTaskCreate( 	fft_thread,
-			( const char * ) "FFT", 		/* Text name for the task, provided to assist debugging only. */
-			FIFO_THREAD_STACKSIZE, 	/* The stack allocated to the task. */
-			NULL, 						/* The task parameter is not used, so set to NULL. */
-			FIFO_PRIORITY,			/* The task runs at the idle priority. */
+			tskIDLE_PRIORITY,
 			NULL );
 #endif
-#endif
+
+	xTaskCreate(lvgl_task, "LVGL", LVGL_THREAD_STACKSIZE, NULL, LVGL_PRIORITY, &xLvglHandle);
+	xTaskCreate(fft_dma_task, "FFT_DMA", 1024, NULL, 3, &xFFTHandle);
+	if (uart_link_init() == XST_SUCCESS) {
+	    xTaskCreate(uart_link_task, "UART", 1024, NULL, 1, NULL);
+	}
 
 	/* Start the tasks and timer running. */
 	vTaskStartScheduler();
@@ -170,18 +197,38 @@ int main( void )
 	for more details. */
 	for( ;; );
 }
+#if 1
+
+void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName)
+{
+    (void)xTask;
+
+    taskDISABLE_INTERRUPTS();
+
+    xil_printf("\r\n[STACK OVERFLOW] task=%s\r\n",
+               (pcTaskName != NULL) ? pcTaskName : "unknown");
+
+#ifdef __GNUC__
+    __asm__ volatile("bkpt #0");
+#endif
+
+    for (;;) {
+    }
+}
 
 // Счетчик циклов простоя CPU (volatile обязателен)
 static volatile uint32_t ulIdleCycleCount = 0;
 
 // Эталонное число циклов Idle за 1 секунду на пустом процессоре
 // (откалибруйте один раз, посмотрев вывод при остановленном GUI)
-#define MAX_IDLE_CYCLES_PER_SEC  41000000U
+#define MAX_IDLE_CYCLES_PER_SEC  41300000U
 
 void vApplicationIdleHook(void)
 {
     ulIdleCycleCount++;
 }
+
+extern XScuGic 	xInterruptController;
 
 static void vMonitorTask(void *pvParameters)
 {
@@ -189,12 +236,16 @@ static void vMonitorTask(void *pvParameters)
     size_t free_min;
     XTime t_prev, t_now;
 
+    vPortTaskUsesFPU();
+//    vdma_init_with_irq(&xInterruptController, lv_buf_1);
+
     XTime_GetTime(&t_prev);
     ulIdleCycleCount = 0;
 
     for (;;)
     {
         vTaskDelay(pdMS_TO_TICKS(5000)); // Ждем 5 секунд
+//        run_ddr_selftest();
 
         // Считываем и сразу обнуляем счетчик простоя
         uint32_t idle_ticks = ulIdleCycleCount;
@@ -227,3 +278,4 @@ static void vMonitorTask(void *pvParameters)
                    (unsigned int)cpu_load);
     }
 }
+#endif

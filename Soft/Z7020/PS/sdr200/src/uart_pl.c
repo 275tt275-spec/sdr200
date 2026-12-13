@@ -14,7 +14,6 @@
 #include "uart_pl.h"
 #include <string.h>
 
-#define UARTLITE0_DEVICE_ID     XPAR_UARTLITE_0_DEVICE_ID
 #define UARTLITE1_DEVICE_ID     XPAR_UARTLITE_1_DEVICE_ID
 
 // Векторы внутри AXI_INTC_0 (0 и 1)
@@ -32,7 +31,7 @@ extern XIntc AxiIntcInstance;
 
 static QueueHandle_t xQueueUart = NULL;
 static TaskHandle_t xCreatedTask = NULL;
-static sUartLite uart[2];
+static sUartLite uart;
 
 static void uartPL_thread(void *p);
 static void UartLiteSendHandler(void *CallBackRef, unsigned int EventData);
@@ -86,11 +85,7 @@ int uartPL_init(void)
 	xQueueUart = xQueueCreate(UARTPL_QUEUE_SIZE, sizeof(sUartMsg));
 	configASSERT(xQueueUart);
 
-	if (uartPL_setup_single(&uart[0], 0, UARTLITE0_DEVICE_ID, UARTLITE0_INTC_VEC_ID) != XST_SUCCESS) {
-		return XST_FAILURE;
-	}
-
-	if (uartPL_setup_single(&uart[1], 1, UARTLITE1_DEVICE_ID, UARTLITE1_INTC_VEC_ID) != XST_SUCCESS) {
+	if (uartPL_setup_single(&uart, 0, UARTLITE1_DEVICE_ID, UARTLITE1_INTC_VEC_ID) != XST_SUCCESS) {
 		return XST_FAILURE;
 	}
 
@@ -130,33 +125,23 @@ static void uartPL_send_internal_impl(sUartLite *pUart, uint8_t *data, uint32_t 
 	xSemaphoreGive(pUart->xTxMutex);
 }
 
-void uartPL_sendDisplay(uint8_t* data, uint32_t bytes)
-{
-	uartPL_send_internal_impl(&uart[0], data, bytes);
-}
-
 void uartPL_sendInternal(uint8_t* data, uint32_t bytes)
 {
-	uartPL_send_internal_impl(&uart[1], data, bytes);
+	uartPL_send_internal_impl(&uart, data, bytes);
 }
 
 static void uartPL_thread(void *p)
 {
 	sUartMsg msg; // Исправлено: теперь размер совпадает с sizeof(sUartMsg)!
 
-	// Запускаем прием первого байта для обоих UART
-	XUartLite_Recv(&uart[0].UartLiteInst, &uart[0].rx_byte, 1);
-	XUartLite_Recv(&uart[1].UartLiteInst, &uart[1].rx_byte, 1);
+	// Запускаем прием первого байта
+	XUartLite_Recv(&uart.UartLiteInst, &uart.rx_byte, 1);
 
 	for (;;)
 	{
 		if (xQueueReceive(xQueueUart, &msg, portMAX_DELAY) == pdPASS)
 		{
-			if (msg.uart == 0) {
-				// Обработка пакета от дисплея (msg.payload — null-terminated строка)
-			} else if (msg.uart == 1) {
 				// Обработка пакета от внутреннего UART
-			}
 		}
 	}
 }
@@ -177,7 +162,6 @@ static void UartLiteRecvHandler(void *CallBackRef, unsigned int EventData)
 			current_buf[p->m_in_ptr] = '\0';
 
 			sUartMsg msg = {
-				.uart = p->id,
 				.payload = (uint8_t *)current_buf,
 				.length = p->m_in_ptr
 			};

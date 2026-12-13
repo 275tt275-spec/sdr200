@@ -124,7 +124,7 @@ void gui_spectrum_init(lv_obj_t* scr, lv_coord_t x, lv_coord_t y, lv_coord_t w, 
     //lv_chart_set_axis_tick(chart, LV_CHART_AXIS_PRIMARY_Y, 0, 0, 6, 1, true, 80);
     lv_chart_set_div_line_count(chart, hor_lines, VERTICAL_LINES);
     //lv_chart_set_axis_tick(chart, LV_CHART_AXIS_PRIMARY_X, 0, 0, vert_lines, 1, true, 100);
-    lv_obj_add_event_cb(chart, draw_event_cb, LV_EVENT_DRAW_TASK_ADDED, 0);
+//    lv_obj_add_event_cb(chart, draw_event_cb, LV_EVENT_DRAW_TASK_ADDED, 0);
     lv_obj_add_flag(chart, LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
     lv_obj_add_event_cb(chart, pressing_event_cb, LV_EVENT_PRESSING, 0);
     lv_obj_add_event_cb(chart, pressing_event_cb, LV_EVENT_RELEASED, 0);

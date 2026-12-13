@@ -10,7 +10,6 @@
 
 typedef struct tagUartMsg
 {
-	uint32_t uart;
 	uint8_t* payload;
 	uint16_t length;
 } sUartMsg;

@@ -208,3 +208,45 @@ platform clean
 platform generate
 bsp reload
 bsp reload
+platform active {front_ps}
+platform config -updatehw {E:/Projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform config -updatehw {D:/projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform clean
+platform generate
+bsp reload
+bsp reload
+platform generate
+platform active {front_ps}
+bsp reload
+bsp reload
+bsp config total_heap_size "4194304"
+bsp write
+bsp reload
+catch {bsp regenerate}
+platform clean
+platform generate
+bsp reload
+platform config -updatehw {D:/projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform clean
+platform generate
+platform config -updatehw {D:/projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform clean
+platform generate
+platform config -updatehw {D:/projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform clean
+platform generate
+platform config -updatehw {D:/projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform clean
+platform generate
+platform config -updatehw {D:/projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform clean
+platform generate
+platform config -updatehw {D:/projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform clean
+platform generate
+platform config -updatehw {D:/projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform clean
+platform generate
+platform config -updatehw {D:/projects/sdr200/Soft/Z7010/PL/front_wrapper.xsa}
+platform clean
+platform generate
