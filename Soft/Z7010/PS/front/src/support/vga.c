@@ -137,25 +137,23 @@ int vdma_init_with_irq(XScuGic *IntcInstancePtr, uint32_t* initial_fb_addr)
 void vdma_lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 {
     // Если это не последний кусочек отрисовки в режиме PARTIAL, сразу отпускаем LVGL
-    if (!lv_display_flush_is_last(disp)) {
-        lv_display_flush_ready(disp);
-        return;
-    }
+    if (lv_display_flush_is_last(disp)) {
 
-    // Если кэш для видеобуферов НЕ отключен в MMU, обязательно сбрасываем его в DDR3:
-    Xil_DCacheFlushRange((INTPTR)px_map, SCREEN_WIDTH * SCREEN_HEIGHT * BYTES_PER_PIXEL);
-    __asm__ volatile("dsb sy" ::: "memory");
+		// Если кэш для видеобуферов НЕ отключен в MMU, обязательно сбрасываем его в DDR3:
+		Xil_DCacheFlushRange((INTPTR)px_map, SCREEN_WIDTH * SCREEN_HEIGHT * BYTES_PER_PIXEL);
+		__asm__ volatile("dsb sy" ::: "memory");
 
-    /* сбросить залежавшийся семафор перед ожиданием нового VSYNC */
-    (void)xSemaphoreTake(vsync_sem, 0);
+		/* сбросить залежавшийся семафор перед ожиданием нового VSYNC */
+		(void)xSemaphoreTake(vsync_sem, 0);
 
-    next_fb_addr = (uint32_t)px_map;
-    __asm__ volatile("dmb sy" ::: "memory");
-    swap_pending = 1;
+		next_fb_addr = (uint32_t)px_map;
+		__asm__ volatile("dmb sy" ::: "memory");
+		swap_pending = 1;
 
-    if (xSemaphoreTake(vsync_sem, pdMS_TO_TICKS(50)) != pdTRUE) {
-        swap_pending = 0;
-        Xil_Out32(MM2S_START_ADDR0, (uint32_t)px_map);
+		if (xSemaphoreTake(vsync_sem, pdMS_TO_TICKS(50)) != pdTRUE) {
+			swap_pending = 0;
+			Xil_Out32(MM2S_START_ADDR0, (uint32_t)px_map);
+		}
     }
 
     lv_display_flush_ready(disp);

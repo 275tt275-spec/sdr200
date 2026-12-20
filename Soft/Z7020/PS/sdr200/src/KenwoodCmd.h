@@ -129,17 +129,22 @@ typedef struct tag_kenwwood_vars
 } s_kenwwood_vars;
 
 void kenwood_init(void);
+void kenwood_Lock(void);
+void kenwood_Unlock(void);
+void kenwood_GetTelemetryVars(uint32_t *vfo_hz, uint8_t *mode, uint8_t *ptt);
+
 void kenwood_InitFrequency(uint32_t freq, uint32_t mem[100]);
 
 void kenwood_SetFrequency(uint32_t freq);
 void kenwood_SetMode(e_trx_mode mode);
 void kenwood_SetAGC(e_agc_type type);
 void kenwood_SetATT(float dBm);
-void kenwood_SetSMeter(int value);
+void kenwood_SetSMeter(float rssi);
 void kenwood_SetMeter(int source, int value);
 void kenwood_SetPtt(int on, uint8_t source);
 void kenwood_SetMG(uint32_t level);
 void kenwood_ATUTuneCb();
 
+void kenwood_SetVars(s_kenwwood_vars* v);
 
 #endif /* SRC_CKENWOODCMD_H_ */

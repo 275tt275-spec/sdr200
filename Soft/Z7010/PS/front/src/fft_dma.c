@@ -15,6 +15,7 @@
 
 static XAxiDma s_dma;
 static TaskHandle_t s_dma_task = NULL;
+extern XScuGic 	xInterruptController;
 static uint8_t s_rx_buf[2][FFT_BINS_COUNT] __attribute__((aligned(64)));
 static uint8_t s_ready_bins[FFT_BINS_COUNT];
 static volatile uint8_t s_wr_idx = 0;
@@ -63,6 +64,8 @@ void fft_dma_task(void *pvParameters)
 {
     (void)pvParameters;
     s_dma_task = xTaskGetCurrentTaskHandle();
+
+    fft_dma_init(&xInterruptController);
 
     for (;;) {
         uint8_t idx = s_wr_idx;

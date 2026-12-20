@@ -99,13 +99,14 @@ int main( void )
 					NULL, 						/* The task parameter is not used, so set to NULL. */
 					tskIDLE_PRIORITY,			/* The task runs at the idle priority. */
 					&xMainTask );
+#if 1
 	xTaskCreate( 	front_link_task, 				/* The function that implements the task. */
 					( const char * ) "Front", 	/* Text name for the task, provided to assist debugging only. */
 					2048, 						/* The stack allocated to the task. */
 					NULL, 						/* The task parameter is not used, so set to NULL. */
 					tskIDLE_PRIORITY,			/* The task runs at the idle priority. */
 					&xFrontTask );
-
+#endif
 	/* Start the tasks and timer running. */
 	vTaskStartScheduler();
 

@@ -683,7 +683,7 @@
             "value": "0"
           },
           "PCW_EN_EMIO_UART1": {
-            "value": "0"
+            "value": "1"
           },
           "PCW_EN_EMIO_WDT": {
             "value": "0"
@@ -1205,15 +1205,6 @@
           "PCW_S_AXI_HP0_ID_WIDTH": {
             "value": "6"
           },
-          "PCW_S_AXI_HP1_DATA_WIDTH": {
-            "value": "64"
-          },
-          "PCW_S_AXI_HP2_DATA_WIDTH": {
-            "value": "64"
-          },
-          "PCW_S_AXI_HP3_DATA_WIDTH": {
-            "value": "64"
-          },
           "PCW_TPIU_PERIPHERAL_CLKSRC": {
             "value": "External"
           },
@@ -1311,7 +1302,7 @@
             "value": "1"
           },
           "PCW_UART1_UART1_IO": {
-            "value": "MIO 24 .. 25"
+            "value": "EMIO"
           },
           "PCW_UART_PERIPHERAL_CLKSRC": {
             "value": "IO PLL"
@@ -2682,7 +2673,7 @@
       },
       "system_gpio_0": {
         "vlnv": "xilinx.com:module_ref:system_gpio:1.0",
-        "ip_revision": "1797003014",
+        "ip_revision": "1797693773",
         "xci_name": "front_system_gpio_0_0",
         "xci_path": "ip\\front_system_gpio_0_0\\front_system_gpio_0_0.xci",
         "inst_hier_path": "system_gpio_0",
@@ -2789,7 +2780,7 @@
       },
       "zynq_lvds_rx_0": {
         "vlnv": "xilinx.com:module_ref:zynq_lvds_rx:1.0",
-        "ip_revision": "1797096936",
+        "ip_revision": "1797712864",
         "xci_name": "front_zynq_lvds_rx_0_0",
         "xci_path": "ip\\front_zynq_lvds_rx_0_0\\front_zynq_lvds_rx_0_0.xci",
         "inst_hier_path": "zynq_lvds_rx_0",
@@ -3306,7 +3297,7 @@
       },
       "lcd_dctrl_en_0": {
         "vlnv": "xilinx.com:module_ref:lcd_dctrl_en:1.0",
-        "ip_revision": "1797003010",
+        "ip_revision": "1797693774",
         "xci_name": "front_lcd_dctrl_en_0_0",
         "xci_path": "ip\\front_lcd_dctrl_en_0_0\\front_lcd_dctrl_en_0_0.xci",
         "inst_hier_path": "lcd_dctrl_en_0",
@@ -3364,7 +3355,7 @@
       },
       "fft_pwr_avg_0": {
         "vlnv": "xilinx.com:module_ref:fft_pwr_avg:1.0",
-        "ip_revision": "1797096951",
+        "ip_revision": "1797693775",
         "xci_name": "front_fft_pwr_avg_0_0",
         "xci_path": "ip\\front_fft_pwr_avg_0_0\\front_fft_pwr_avg_0_0.xci",
         "inst_hier_path": "fft_pwr_avg_0",
@@ -3535,7 +3526,7 @@
       },
       "spec_log_db_u8_0": {
         "vlnv": "xilinx.com:module_ref:spec_log_db_u8:1.0",
-        "ip_revision": "1797098008",
+        "ip_revision": "1797709732",
         "xci_name": "front_spec_log_db_u8_0_0",
         "xci_path": "ip\\front_spec_log_db_u8_0_0\\front_spec_log_db_u8_0_0.xci",
         "inst_hier_path": "spec_log_db_u8_0",
@@ -4035,12 +4026,12 @@
           "axi_mem_intercon/S00_ACLK",
           "axi_mem_intercon/M00_ACLK",
           "clk_wiz_0/clk_in1",
-          "zynq_lvds_rx_0/aclk",
           "fft_pwr_avg_0/aclk",
           "axi_dma_0/s_axi_lite_aclk",
           "axi_dma_0/m_axi_s2mm_aclk",
           "axi_mem_intercon/S01_ACLK",
-          "spec_log_db_u8_0/aclk"
+          "spec_log_db_u8_0/aclk",
+          "zynq_lvds_rx_0/aclk"
         ]
       },
       "processing_system7_0_FCLK_CLK1": {
@@ -4065,11 +4056,11 @@
           "ps7_0_axi_periph/M01_ARESETN",
           "axi_vdma_0/axi_resetn",
           "system_ila_0/resetn",
-          "zynq_lvds_rx_0/aresetn",
           "fft_pwr_avg_0/aresetn",
           "axi_dma_0/axi_resetn",
           "axi_mem_intercon/S01_ARESETN",
-          "spec_log_db_u8_0/aresetn"
+          "spec_log_db_u8_0/aresetn",
+          "zynq_lvds_rx_0/aresetn"
         ]
       },
       "v_axi4s_vid_out_0_vid_active_video": {

@@ -186,14 +186,17 @@ static void udp_recv_traffic(void *arg, struct udp_pcb *tpcb,
 		break;
 	case EXTIO_COMMAND_SETHWLO:
 		memcpy(&value64, pExtio->payload, sizeof(value64));
+		kenwood_Lock();
 		e_vars->vfoA = (uint32_t)value64;
 		hw_SetRXAFreq(e_vars->vfoA);
 		hw_SetExtAmpFreq(e_vars->vfoA);
 		kenwood_SetFrequency((uint32_t)value64);
 		eeprom_vars_changed();
+		kenwood_Unlock();
 		break;
 	case EXTIO_COMMAND_SETATT:
 		memcpy(&value32, pExtio->payload, sizeof(value32));
+		kenwood_Lock();
 		switch(value32)
 		{
 		case 0: e_vars->RXAATT = 0; break;
@@ -202,21 +205,28 @@ static void udp_recv_traffic(void *arg, struct udp_pcb *tpcb,
 		case 3: e_vars->RXAATT = 30; break;
 		}
 		hw_SetRXAAtt((float)e_vars->RXAATT);
+		kenwood_SetATT((float)e_vars->RXAATT);
 		eeprom_vars_changed();
+		kenwood_Unlock();
 		break;
 	case EXTIO_COMMAND_SETAGC:
 		memcpy(&value32, pExtio->payload, sizeof(value32));
+		kenwood_Lock();
 		hw_SetAGC(value32);
+		kenwood_SetAGC(value32);
 		e_vars->AGCType = value32;
 		eeprom_vars_changed();
+		kenwood_Unlock();
 		break;
 	case EXTIO_COMMAND_SETMODE:
 		memcpy(&value32, pExtio->payload, sizeof(value32));
+		kenwood_Lock();
 		hw_SetRXAMode(value32);
 		hw_SetTXAMode(value32);
 		kenwood_SetMode(value32);
 		e_vars->mode = value32;
 		eeprom_vars_changed();
+		kenwood_Unlock();
 		break;
 	}
 

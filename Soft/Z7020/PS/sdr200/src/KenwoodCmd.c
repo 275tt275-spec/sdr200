@@ -59,12 +59,35 @@ static void kenwood_UpdateTone(int on);
 static void kenwood_UpdateAGC();
 static void tune_thread(void *p);
 
+static SemaphoreHandle_t xKenwoodMutex = NULL;
+
+void kenwood_Lock(void) {
+    if (xKenwoodMutex != NULL) {
+        xSemaphoreTakeRecursive(xKenwoodMutex, portMAX_DELAY);
+    }
+}
+
+void kenwood_Unlock(void) {
+    if (xKenwoodMutex != NULL) {
+        xSemaphoreGiveRecursive(xKenwoodMutex);
+    }
+}
+
+void kenwood_GetTelemetryVars(uint32_t *vfo_hz, uint8_t *mode, uint8_t *ptt) {
+    kenwood_Lock();
+    if (vfo_hz) *vfo_hz = vars.m_fa;
+    if (mode)   *mode   = vars.m_md;
+    if (ptt)    *ptt    = vars.m_isTx;
+    kenwood_Unlock();
+}
+
 void kenwood_init(void)
 {
 	int Status;
 	u32 IntrMask;
 	float fValue;
 
+	xKenwoodMutex = xSemaphoreCreateRecursiveMutex();
 	xQueueUart = xQueueCreate( UART_QUEUE_SIZE, sizeof(uint32_t) );
 
 	memset(vars.m_ac, 0, sizeof(vars.m_ac));
@@ -200,9 +223,21 @@ void kenwood_init(void)
 	xTaskCreate( (void(*)(void*))uart_thread, "uart thread", THREAD_STACKSIZE, NULL, DEFAULT_THREAD_PRIO, &xCreatedTask );
 }
 
+void kenwood_SetVars(s_kenwwood_vars* v)
+{
+    kenwood_Lock();
+	vars.m_fa = v->m_fa;
+	vars.m_fb = v->m_fb;
+	vars.m_freq_rx = v->m_fa;
+	vars.m_freq_tx = v->m_fa;
+
+	// TODO:
+	kenwood_Unlock();
+}
 
 void kenwood_InitFrequency(uint32_t freq, uint32_t mem[100])
 {
+	kenwood_Lock();
 	vars.m_fa = freq;
 	vars.m_fb = freq;
 	vars.m_freq_rx = freq;
@@ -213,18 +248,22 @@ void kenwood_InitFrequency(uint32_t freq, uint32_t mem[100])
     	vars.m_mr[0][pos].freq = mem[pos];
     	vars.m_mr[1][pos].freq = mem[pos];
     }
+    kenwood_Unlock();
 }
 
 void kenwood_SetFrequency(uint32_t freq)
 {
+	kenwood_Lock();
 	vars.m_fa = freq;
 	vars.m_fb = freq;
 	vars.m_freq_rx = freq;
 	vars.m_freq_tx = freq;
+	kenwood_Unlock();
 }
 
 void kenwood_SetMode(e_trx_mode mode)
 {
+	kenwood_Lock();
     switch(mode)
     {
     case TRX_MODE_USB:
@@ -240,10 +279,12 @@ void kenwood_SetMode(e_trx_mode mode)
     default:
     	vars.m_fw = 0; vars.m_md = 2; break;
     }
+    kenwood_Unlock();
 }
 
 void kenwood_SetAGC(e_agc_type type)
 {
+	kenwood_Lock();
     switch(type)
     {
     case AGC_NONE: vars.m_gt = 0; break;
@@ -253,35 +294,42 @@ void kenwood_SetAGC(e_agc_type type)
     default:
     	vars.m_gt = 0; break;
     }
+    kenwood_Unlock();
 }
 
 void kenwood_SetATT(float dBm)
 {
+	kenwood_Lock();
 	if(dBm == 0)
 		vars.m_ra = 0;
 	else
 		vars.m_ra = 1;
+	kenwood_Unlock();
 }
 
 void kenwood_ATUTuneCb()
 {
+	kenwood_Lock();
 	vars.m_ac[2] = 0;
+	kenwood_Unlock();
 }
 
-void kenwood_SetSMeter(int value)
+void kenwood_SetSMeter(float rssi)
 {
-	float rssi = log10(value);
-	vars.m_meterRSSI = rssi * 20 - 193;
+	kenwood_Lock();
+	vars.m_meterRSSI = rssi;
 
 	float sm = 0.171875 * vars.m_meterRSSI + 23.672; /* 0 - 20 */
 	if(vars.m_sm < sm)
 		vars.m_sm = (uint16_t)sm;
 	else if(vars.m_sm > 0)
 		vars.m_sm--;
+	kenwood_Unlock();
 }
 
 void kenwood_SetMeter(int source, int value)
 {
+	kenwood_Lock();
     switch(source)
     {
     case 1: vars.m_meterSWR = value; break;
@@ -289,10 +337,12 @@ void kenwood_SetMeter(int source, int value)
     case 3: vars.m_meterALC = value; break;
     default: vars.m_meterPwr = value;
     }
+    kenwood_Unlock();
 }
 
 void kenwood_SetPtt(int on, uint8_t source)
 {
+	kenwood_Lock();
     if(source == 2)
         source = 1;
 
@@ -306,17 +356,22 @@ void kenwood_SetPtt(int on, uint8_t source)
     	vars.m_isTx = 0;
     	hw_SetPTT(0, 0);
     }
+    kenwood_Unlock();
 }
 
 void kenwood_SetSpeech(int en)
 {
+	kenwood_Lock();
     if(en == 1) vars.m_pr = 1;
     else vars.m_pr = 0;
+    kenwood_Unlock();
 }
 
 void kenwood_SetMG(uint32_t level)
 {
+	kenwood_Lock();
 	vars.m_mg = level * 100 / 59;
+	kenwood_Unlock();
 }
 
 static void kenwood_UpdateFreq()
@@ -1321,8 +1376,12 @@ static void uart_thread(void *p)
 	while(1) {
 		if(xQueueReceive(xQueueUart, &msg, portMAX_DELAY) == pdPASS )
 		{
-			if(kenwood_RcvCmd((char*)msg) != 0)
-				XUartPs_Send(&UartPs, (uint8_t*)m_out, strlen(m_out));
+		    kenwood_Lock();
+		    char *resp = kenwood_RcvCmd((char*)msg);
+		    kenwood_Unlock(); // Отпускаем до отправки по UART, так как m_out использует только этот поток
+
+		    if (resp != 0)
+		        XUartPs_Send(&UartPs, (uint8_t*)m_out, strlen(m_out));
 		}
 	}
 
@@ -1331,17 +1390,23 @@ static void uart_thread(void *p)
 
 static void tune_thread(void *p)
 {
-	vars.m_isTx = 1;
-	hw_StartTune(vars.m_freq_tx);
-	vars.m_isTx = 0;
-	if(atu_GetBypass() == 0)
-		vars.m_ac[1] = vars.m_ac[0] = 1;
-	else
-		vars.m_ac[1] = vars.m_ac[0] = 0;
+    kenwood_Lock();
+    vars.m_isTx = 1;
+    uint32_t freq = vars.m_freq_tx;
+    kenwood_Unlock();
 
-	vars.m_ac[2] = 0;
+    hw_StartTune(freq);
 
-	vTaskDelete(NULL);
+    kenwood_Lock();
+    vars.m_isTx = 0;
+    if (atu_GetBypass() == 0)
+        vars.m_ac[1] = vars.m_ac[0] = 1;
+    else
+        vars.m_ac[1] = vars.m_ac[0] = 0;
+    vars.m_ac[2] = 0;
+    kenwood_Unlock();
+
+    vTaskDelete(NULL);
 }
 
 static void UartHandler(void *CallBackRef, u32 Event, unsigned int EventData)
@@ -1435,4 +1500,6 @@ static void UartHandler(void *CallBackRef, u32 Event, unsigned int EventData)
 	if (Event == XUARTPS_EVENT_RECV_ORERR) {
 
 	}
+
+	portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
 }

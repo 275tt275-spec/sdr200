@@ -4,7 +4,7 @@
     "xci_name": "front_system_gpio_0_0",
     "cell_name": "system_gpio_0",
     "component_reference": "xilinx.com:module_ref:system_gpio:1.0",
-    "ip_revision": "1797003014",
+    "ip_revision": "1797693773",
     "gen_directory": "../../../../../../front.gen/sources_1/bd/front/ip/front_system_gpio_0_0_1",
     "parameters": {
       "component_parameters": {
@@ -25,7 +25,7 @@
       },
       "runtime_parameters": {
         "IPCONTEXT": [ { "value": "IP_Integrator" } ],
-        "IPREVISION": [ { "value": "1797003014" } ],
+        "IPREVISION": [ { "value": "1797693773" } ],
         "MANAGED": [ { "value": "TRUE" } ],
         "OUTPUTDIR": [ { "value": "../../../../../../front.gen/sources_1/bd/front/ip/front_system_gpio_0_0_1" } ],
         "SELECTEDSIMMODEL": [ { "value": "" } ],

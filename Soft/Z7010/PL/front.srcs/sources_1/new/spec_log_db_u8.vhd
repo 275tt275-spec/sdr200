@@ -6,7 +6,7 @@ entity spec_log_db_u8 is
     generic (
         -- ќпорный уровень в целых дЅ (подберите под N_avg и SCALE_SCH):
         -- например, 10*log10(5) ~= 7 дЅ компенсирует накопление 5 кадров
-        OFFSET_DB : integer := 7
+        OFFSET_DB : integer := 0
     );
     port (
         aclk      : in  std_logic;

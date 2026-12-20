@@ -4,15 +4,15 @@
     "xci_name": "front_spec_log_db_u8_0_0",
     "cell_name": "spec_log_db_u8_0",
     "component_reference": "xilinx.com:module_ref:spec_log_db_u8:1.0",
-    "ip_revision": "1797098008",
+    "ip_revision": "1797709732",
     "gen_directory": "../../../../../../front.gen/sources_1/bd/front/ip/front_spec_log_db_u8_0_0",
     "parameters": {
       "component_parameters": {
-        "OFFSET_DB": [ { "value": "7", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "OFFSET_DB": [ { "value": "0", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "Component_Name": [ { "value": "front_spec_log_db_u8_0_0", "resolve_type": "user", "usage": "all" } ]
       },
       "model_parameters": {
-        "OFFSET_DB": [ { "value": "7", "resolve_type": "generated", "format": "long", "usage": "all" } ]
+        "OFFSET_DB": [ { "value": "0", "resolve_type": "generated", "format": "long", "usage": "all" } ]
       },
       "project_parameters": {
         "ARCHITECTURE": [ { "value": "zynq" } ],
@@ -29,7 +29,7 @@
       },
       "runtime_parameters": {
         "IPCONTEXT": [ { "value": "IP_Integrator" } ],
-        "IPREVISION": [ { "value": "1797098008" } ],
+        "IPREVISION": [ { "value": "1797709732" } ],
         "MANAGED": [ { "value": "TRUE" } ],
         "OUTPUTDIR": [ { "value": "../../../../../../front.gen/sources_1/bd/front/ip/front_spec_log_db_u8_0_0" } ],
         "SELECTEDSIMMODEL": [ { "value": "" } ],

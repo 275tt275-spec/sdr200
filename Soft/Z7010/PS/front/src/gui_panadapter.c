@@ -106,15 +106,39 @@ void panadapter_update(const uint8_t *bins_db, uint32_t count, uint8_t wf_floor_
     }
     uint32_t *wf_top = (uint32_t *)wf_base;
 
+
+    /* Вычисляем границы центральных 80% спектра (обрезаем по 10% с краёв) */
+    const uint32_t trim = count / 10U;               /* 102 бина при count = 1024 */
+    const uint32_t visible_count = count - 2U * trim; /* 820 центральных бинов */
+
     /* 3. Ресэмплинг бинов на ширину экрана: спектр + пик + верхняя строка водопада */
     int32_t prev_y = -1;
     for (int32_t x = 0; x < s_pan.w; x++) {
-        uint32_t idx = ((uint32_t)x * count) / (uint32_t)s_pan.w;
+
+        /* 1. Индекс внутри обрезанного окна [trim .. count - trim - 1] */
+        uint32_t vis_idx = trim + ((uint32_t)x * visible_count) / (uint32_t)s_pan.w;
+
+        /* 2. Разворот спектра (если I и Q инвертированы; если уже исправили в ПЛИС — закомментируйте) */
+//       vis_idx = (count - 1U) - vis_idx;
+
+        /* 3. fftshift: перенос центра (DC) в середину массива */
+        uint32_t idx = (vis_idx + (count / 2U)) % count;
+
         uint8_t db = bins_db[idx];
         if (db > 100U) {
             db = 100U;
         }
+#if 0
+        uint32_t idx = ((uint32_t)x * count) / (uint32_t)s_pan.w;
+        // Разворачиваем спектр (инверсия I/Q) + fftshift
+        uint32_t rev_idx = (count - 1U) - idx;
+        uint32_t shifted_idx = (rev_idx + (count / 2U)) % count;
+        uint8_t db = bins_db[shifted_idx];
 
+        if (db > 100U) {
+            db = 100U;
+        }
+#endif
         if (db >= s_pan.peak_db[x]) {
             s_pan.peak_db[x] = db;
         } else if (s_pan.peak_db[x] > 0U) {

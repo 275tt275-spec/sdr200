@@ -21,6 +21,8 @@ static s_swr swr;
 static int nSend;
 
 static gui_telemetry_t tel = {0};
+static s_kenwwood_vars v;
+static radio_ctrl_t r_ctrl;
 
 void status_update(void)
 {
@@ -30,10 +32,13 @@ void status_update(void)
         int32_t s = (int32_t)(sAccum >> 3);
         sAccum -= s;
         sAccum += value;
-        kenwood_SetSMeter(s);
+
+    	float rssi = log10f(s);
+    	rssi = rssi * 20 - 193;
+        kenwood_SetSMeter(rssi);
 
         // Заполняем данные для RX
-        tel.rssi_db10 = (int16_t)s; // При необходимости пересчитайте в 0.1 дБм
+        tel.rssi_db10 = (int16_t)(rssi * 10); // При необходимости пересчитайте в 0.1 дБм
         tel.swr = 100;              // На приеме КСВ = 1.00
     }
     else
@@ -56,11 +61,25 @@ void status_update(void)
         tel.swr = (uint16_t)(swr.swr * 100.0f);
     }
 
-    // Остальные поля структуры (подставьте ваши геттеры из FPGA/KenwoodCmd)
-    // tel.vfo_hz = ...;
-    // tel.mode = ...;
-    // tel.wf_floor_db = ...;
-
+    kenwood_GetTelemetryVars(&tel.vfo_hz, &tel.mode, &tel.ptt);
+    tel.wf_floor_db = -100;
     front_link_send_tel(&tel);
+
+    if(front_link_get_gui(&r_ctrl))
+    {
+        v.m_fa = r_ctrl.vfoA;
+        v.m_fb = r_ctrl.vfoB;
+        v.m_ag = r_ctrl.AFGain;
+        v.m_rg = r_ctrl.RFGain;
+        v.m_gt = r_ctrl.AGCType;
+        v.m_md = r_ctrl.mode;
+        v.m_pc = r_ctrl.RFPower;
+        v.m_ra = r_ctrl.RXAATT;
+//        uint8_t  lim_en;
+//        uint8_t  lim_in;
+//        uint8_t  lim_out;
+        v.m_ml = r_ctrl.tx_monitor;
+        kenwood_SetVars(&v);
+    }
 }
 

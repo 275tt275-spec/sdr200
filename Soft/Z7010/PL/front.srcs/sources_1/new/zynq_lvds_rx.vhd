@@ -9,7 +9,8 @@ entity zynq_lvds_rx is
     generic (
         FFT_LEN        : positive := 1024;
         LINE_PKT_WORDS : positive := 256;
-        FFT_CFG_WORD   : std_logic_vector(15 downto 0) := X"02AD"
+--        FFT_CFG_WORD   : std_logic_vector(15 downto 0) := X"02AD"
+        FFT_CFG_WORD   : std_logic_vector(15 downto 0) := X"0001"
     );
     port (
         lvds_clk_p           : in  std_logic;
@@ -235,7 +236,8 @@ begin
     axis_fire     <= axis_valid_i and m_axis_tready;
     fifo_rden     <= axis_fire;
 
-    m_axis_tdata  <= fifo_dout;
+    m_axis_tdata <= fifo_dout(15 downto 0) & fifo_dout(31 downto 16);
+--    m_axis_tdata  <= fifo_dout;
     m_axis_tvalid <= axis_valid_i;
     m_axis_tlast  <= '1' when to_integer(fft_sample_cnt) = FFT_LEN - 1 else '0';
 

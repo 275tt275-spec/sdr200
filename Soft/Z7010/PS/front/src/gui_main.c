@@ -248,7 +248,9 @@ void lvgl_task(void *pvParameters)
         if (uart_link_get_gui(&tele)) {
             gui_set_vfo(0, tele.vfo_hz);
             gui_set_rssi((float)tele.rssi_db10 * 0.1f);
-            wf_floor = tele.wf_floor_db;
+ //           wf_floor = tele.wf_floor_db;
+            wf_floor = 0;
+            gui_tick();
         }
         if (fft_dma_fetch(bins_db)) {
             panadapter_update(bins_db, FFT_BINS_COUNT, wf_floor);
@@ -378,11 +380,11 @@ void gui_tick(void)
 	static int frame = 0;
 //    gui_spectrum_draw_display();
 	/* bins_db: массив значений 0..100 (0 = низ, 100 = верх), count = число бинов */
-	fill_test_bins(bins_db, 1024, frame++);
-	panadapter_update(bins_db, 1024, 5);
+//	fill_test_bins(bins_db, 1024, frame++);
+//	panadapter_update(bins_db, 1024, 5);
 
 //    gui_spectrum_set_freq(gui_dev.vfoA);
-//    gui_vfo_set(0, gui_dev.vfoA++, 1, 0, 0, 0);
+    gui_vfo_set(0, gui_dev.vfoA, 1, 0, 0, 0);
 }
 
 void gui_set_vfo(int vfo, uint32_t value)

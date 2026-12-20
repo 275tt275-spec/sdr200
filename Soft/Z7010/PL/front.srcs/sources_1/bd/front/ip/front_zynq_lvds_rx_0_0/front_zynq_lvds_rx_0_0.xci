@@ -4,19 +4,19 @@
     "xci_name": "front_zynq_lvds_rx_0_0",
     "cell_name": "zynq_lvds_rx_0",
     "component_reference": "xilinx.com:module_ref:zynq_lvds_rx:1.0",
-    "ip_revision": "1797096936",
+    "ip_revision": "1797712864",
     "gen_directory": "../../../../../../front.gen/sources_1/bd/front/ip/front_zynq_lvds_rx_0_0",
     "parameters": {
       "component_parameters": {
         "FFT_LEN": [ { "value": "1024", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "LINE_PKT_WORDS": [ { "value": "256", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "FFT_CFG_WORD": [ { "value": "0x02AD", "resolve_type": "user", "format": "bitString", "usage": "all" } ],
+        "FFT_CFG_WORD": [ { "value": "0x0001", "resolve_type": "user", "format": "bitString", "usage": "all" } ],
         "Component_Name": [ { "value": "front_zynq_lvds_rx_0_0", "resolve_type": "user", "usage": "all" } ]
       },
       "model_parameters": {
         "FFT_LEN": [ { "value": "1024", "resolve_type": "generated", "format": "long", "usage": "all" } ],
         "LINE_PKT_WORDS": [ { "value": "256", "resolve_type": "generated", "format": "long", "usage": "all" } ],
-        "FFT_CFG_WORD": [ { "value": "0x02AD", "resolve_type": "generated", "format": "bitString", "usage": "all" } ]
+        "FFT_CFG_WORD": [ { "value": "0x0001", "resolve_type": "generated", "format": "bitString", "usage": "all" } ]
       },
       "project_parameters": {
         "ARCHITECTURE": [ { "value": "zynq" } ],
@@ -33,7 +33,7 @@
       },
       "runtime_parameters": {
         "IPCONTEXT": [ { "value": "IP_Integrator" } ],
-        "IPREVISION": [ { "value": "1797096936" } ],
+        "IPREVISION": [ { "value": "1797712864" } ],
         "MANAGED": [ { "value": "TRUE" } ],
         "OUTPUTDIR": [ { "value": "../../../../../../front.gen/sources_1/bd/front/ip/front_zynq_lvds_rx_0_0" } ],
         "SELECTEDSIMMODEL": [ { "value": "" } ],

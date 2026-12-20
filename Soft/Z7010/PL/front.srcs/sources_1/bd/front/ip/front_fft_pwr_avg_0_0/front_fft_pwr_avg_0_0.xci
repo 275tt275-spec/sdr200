@@ -4,7 +4,7 @@
     "xci_name": "front_fft_pwr_avg_0_0",
     "cell_name": "fft_pwr_avg_0",
     "component_reference": "xilinx.com:module_ref:fft_pwr_avg:1.0",
-    "ip_revision": "1797096951",
+    "ip_revision": "1797693775",
     "gen_directory": "../../../../../../front.gen/sources_1/bd/front/ip/front_fft_pwr_avg_0_0",
     "parameters": {
       "component_parameters": {
@@ -31,7 +31,7 @@
       },
       "runtime_parameters": {
         "IPCONTEXT": [ { "value": "IP_Integrator" } ],
-        "IPREVISION": [ { "value": "1797096951" } ],
+        "IPREVISION": [ { "value": "1797693775" } ],
         "MANAGED": [ { "value": "TRUE" } ],
         "OUTPUTDIR": [ { "value": "../../../../../../front.gen/sources_1/bd/front/ip/front_fft_pwr_avg_0_0" } ],
         "SELECTEDSIMMODEL": [ { "value": "" } ],
